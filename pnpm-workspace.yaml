@@ -1,3 +1,12 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 10 bloquea scripts de postinstall por defecto. Estos son necesarios:
+# prisma genera el cliente, esbuild compila su binario, parcel/watcher lo usa nest --watch.
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - '@prisma/client'
+  - '@prisma/engines'
+  - esbuild
+  - prisma

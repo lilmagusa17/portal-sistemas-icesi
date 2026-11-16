@@ -18,9 +18,17 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @plataforma/api prisma:migrate",
     "db:seed": "pnpm --filter @plataforma/api prisma:seed",
-    "db:studio": "pnpm --filter @plataforma/api prisma:studio"
+    "db:studio": "pnpm --filter @plataforma/api prisma:studio",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,json,yml,yaml,css}": [
+      "prettier --write"
+    ]
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.3",
     "prettier": "3.6.2"
   }
 }
