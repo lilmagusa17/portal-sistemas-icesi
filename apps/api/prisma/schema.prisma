@@ -1,0 +1,348 @@
+// Esquema inicial de la plataforma del programa de Ingenieria de Sistemas.
+// Convencion: identificadores cuid, marcas de tiempo creadoEn/actualizadoEn,
+// contenido de forma libre en columnas Json, publicacion via EstadoContenido.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- enumeraciones
+
+enum Rol {
+  ADMIN
+  EDITOR
+  ESTUDIANTE
+  ASPIRANTE
+}
+
+enum EstadoUsuario {
+  INVITADO
+  ACTIVO
+  SUSPENDIDO
+}
+
+enum ProveedorAuth {
+  LOCAL
+  ENTRA_ID
+}
+
+enum EstadoContenido {
+  BORRADOR
+  PUBLICADO
+  ARCHIVADO
+}
+
+enum Visibilidad {
+  PUBLICA
+  INTERNA
+}
+
+enum Modalidad {
+  PRESENCIAL
+  VIRTUAL
+  HIBRIDA
+}
+
+enum TipoMedio {
+  IMAGEN
+  VIDEO
+}
+
+enum EstadoInscripcion {
+  NUEVA
+  EN_REVISION
+  CONTACTADA
+  ADMITIDA
+  DESCARTADA
+}
+
+enum TipoTrayectoria {
+  RUTA_CERTIFICABLE
+  TRAYECTORIA_OPTATIVA
+  PROFUNDIZACION
+}
+
+// -------------------------------------------------------------------- usuarios
+
+model Usuario {
+  id                String        @id @default(cuid())
+  email             String        @unique
+  passwordHash      String?
+  rol               Rol           @default(ASPIRANTE)
+  estado            EstadoUsuario @default(INVITADO)
+  nombre            String
+  apellido          String?
+  telefono          String?
+  proveedorAuth     ProveedorAuth @default(LOCAL)
+  idExterno         String?       @unique
+  emailVerificadoEn DateTime?
+  ultimoIngresoEn   DateTime?
+  creadoEn          DateTime      @default(now())
+  actualizadoEn     DateTime      @updatedAt
+
+  fotoId String?
+  foto   Medio?  @relation("FotoUsuario", fields: [fotoId], references: [id], onDelete: SetNull)
+
+  novedades        Novedad[]
+  paginas          Pagina[]
+  mediosSubidos    Medio[]             @relation("MedioCreador")
+  inscripciones    Inscripcion[]
+  registrosEventos RegistroEvento[]
+  auditoria        RegistroAuditoria[]
+
+  @@index([rol, estado])
+}
+
+// ---------------------------------------------------------------------- medios
+
+model Medio {
+  id               String    @id @default(cuid())
+  url              String
+  publicId         String?   @unique
+  tipo             TipoMedio
+  alt              String
+  credito          String?
+  ancho            Int?
+  alto             Int?
+  duracionSegundos Int?
+  bytes            Int?
+  tags             String[]  @default([])
+  creadoEn         DateTime  @default(now())
+
+  creadoPorId String?
+  creadoPor   Usuario? @relation("MedioCreador", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  fotosDeUsuario Usuario[]     @relation("FotoUsuario")
+  portadaNovedad Novedad[]     @relation("PortadaNovedad")
+  portadaEvento  Evento[]      @relation("PortadaEvento")
+  fotoGraduado   Graduado[]    @relation("FotoGraduado")
+  iconoRuta      Trayectoria[] @relation("IconoTrayectoria")
+  itemsGaleria   ItemGaleria[]
+
+  @@index([tipo, creadoEn])
+}
+
+// -------------------------------------------------------------------- contenido
+
+model Pagina {
+  id             String          @id @default(cuid())
+  slug           String          @unique
+  titulo         String
+  resumen        String?
+  bloques        Json            @default("[]")
+  estado         EstadoContenido @default(BORRADOR)
+  seoTitulo      String?
+  seoDescripcion String?
+  publicadoEn    DateTime?
+  creadoEn       DateTime        @default(now())
+  actualizadoEn  DateTime        @updatedAt
+
+  actualizadoPorId String?
+  actualizadoPor   Usuario? @relation(fields: [actualizadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([estado])
+}
+
+model Novedad {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  titulo        String
+  resumen       String
+  cuerpo        Json            @default("{}")
+  estado        EstadoContenido @default(BORRADOR)
+  visibilidad   Visibilidad     @default(PUBLICA)
+  publicadoEn   DateTime?
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  portadaId String?
+  portada   Medio?  @relation("PortadaNovedad", fields: [portadaId], references: [id], onDelete: SetNull)
+
+  autorId String?
+  autor   Usuario? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  @@index([estado, visibilidad, publicadoEn])
+}
+
+// ---------------------------------------------------------------------- eventos
+
+model Evento {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  titulo        String
+  resumen       String?
+  descripcion   Json            @default("{}")
+  inicioEn      DateTime
+  finEn         DateTime?
+  lugar         String?
+  modalidad     Modalidad       @default(PRESENCIAL)
+  cupo          Int?
+  enlaceExterno String?
+  estado        EstadoContenido @default(BORRADOR)
+  visibilidad   Visibilidad     @default(PUBLICA)
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  portadaId String?
+  portada   Medio?  @relation("PortadaEvento", fields: [portadaId], references: [id], onDelete: SetNull)
+
+  registros RegistroEvento[]
+
+  @@index([estado, inicioEn])
+}
+
+model RegistroEvento {
+  id               String   @id @default(cuid())
+  eventoId         String
+  usuarioId        String?
+  nombreInvitado   String?
+  emailInvitado    String?
+  telefonoInvitado String?
+  asistio          Boolean  @default(false)
+  creadoEn         DateTime @default(now())
+
+  evento  Evento   @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@unique([eventoId, usuarioId])
+  @@unique([eventoId, emailInvitado])
+  @@index([eventoId, creadoEn])
+}
+
+// ---------------------------------------------------------------------- galeria
+
+model Galeria {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  titulo        String
+  descripcion   String?
+  orden         Int             @default(0)
+  estado        EstadoContenido @default(BORRADOR)
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  items ItemGaleria[]
+
+  @@index([estado, orden])
+}
+
+model ItemGaleria {
+  id          String  @id @default(cuid())
+  galeriaId   String
+  medioId     String
+  titulo      String?
+  descripcion String?
+  orden       Int     @default(0)
+
+  galeria Galeria @relation(fields: [galeriaId], references: [id], onDelete: Cascade)
+  medio   Medio   @relation(fields: [medioId], references: [id], onDelete: Cascade)
+
+  @@unique([galeriaId, medioId])
+  @@index([galeriaId, orden])
+}
+
+// --------------------------------------------------------------------- programa
+
+model Graduado {
+  id            String          @id @default(cuid())
+  nombre        String
+  cargo         String
+  empresa       String
+  pais          String?
+  enlacePerfil  String?
+  testimonio    String?
+  destacado     Boolean         @default(false)
+  orden         Int             @default(0)
+  estado        EstadoContenido @default(BORRADOR)
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  fotoId String?
+  foto   Medio?  @relation("FotoGraduado", fields: [fotoId], references: [id], onDelete: SetNull)
+
+  @@index([estado, destacado, orden])
+}
+
+model Trayectoria {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  nombre        String
+  tipo          TipoTrayectoria @default(RUTA_CERTIFICABLE)
+  descripcion   String
+  certificacion String?
+  orden         Int             @default(0)
+  estado        EstadoContenido @default(BORRADOR)
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  iconoId String?
+  icono   Medio?  @relation("IconoTrayectoria", fields: [iconoId], references: [id], onDelete: SetNull)
+
+  @@index([estado, tipo, orden])
+}
+
+// ------------------------------------------------------------------ inscripcion
+
+model FormularioInscripcion {
+  id            String   @id @default(cuid())
+  version       Int      @unique
+  titulo        String
+  descripcion   String?
+  esquema       Json
+  activo        Boolean  @default(false)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  inscripciones Inscripcion[]
+}
+
+model Inscripcion {
+  id            String            @id @default(cuid())
+  formularioId  String
+  aspiranteId   String?
+  convocatoria  String
+  respuestas    Json              @default("{}")
+  estado        EstadoInscripcion @default(NUEVA)
+  canal         String?
+  autorizaDatos Boolean           @default(false)
+  notasInternas String?
+  creadoEn      DateTime          @default(now())
+  actualizadoEn DateTime          @updatedAt
+
+  formulario FormularioInscripcion @relation(fields: [formularioId], references: [id])
+  aspirante  Usuario?              @relation(fields: [aspiranteId], references: [id], onDelete: SetNull)
+
+  @@index([estado, creadoEn])
+  @@index([convocatoria])
+}
+
+// ---------------------------------------------------------------------- soporte
+
+model RegistroAuditoria {
+  id        String   @id @default(cuid())
+  actorId   String?
+  accion    String
+  entidad   String
+  entidadId String?
+  cambios   Json?
+  ip        String?
+  creadoEn  DateTime @default(now())
+
+  actor Usuario? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entidad, entidadId])
+  @@index([creadoEn])
+}
+
+model Configuracion {
+  id            String   @id @default(cuid())
+  clave         String   @unique
+  valor         Json
+  descripcion   String?
+  actualizadoEn DateTime @updatedAt
+}
