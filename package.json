@@ -1,0 +1,26 @@
+{
+  "name": "plataforma-sistemas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de informacion del programa de Ingenieria de Sistemas - Universidad Icesi",
+  "packageManager": "pnpm@10.18.3",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @plataforma/api prisma:migrate",
+    "db:seed": "pnpm --filter @plataforma/api prisma:seed",
+    "db:studio": "pnpm --filter @plataforma/api prisma:studio"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
+}
