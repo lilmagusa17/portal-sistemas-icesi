@@ -125,11 +125,11 @@ export class AuthService {
     const coincide = await verify(hashGuardado, dto.password).catch(() => false);
 
     if (!usuario || !usuario.passwordHash || !coincide) {
-      throw new UnauthorizedException('Correo o contrasena incorrectos');
+      throw new UnauthorizedException('Correo o contraseña incorrectos');
     }
 
     if (usuario.estado === EstadoUsuario.SUSPENDIDO) {
-      throw new UnauthorizedException('Esta cuenta esta suspendida');
+      throw new UnauthorizedException('Esta cuenta está suspendida');
     }
 
     await this.auditoria.registrar({
@@ -145,14 +145,14 @@ export class AuthService {
 
   /** Rota el token de refresco: el anterior queda revocado al usarse. */
   async refrescar(tokenRefresco: string | undefined, contexto: Contexto): Promise<SesionEmitida> {
-    if (!tokenRefresco) throw new UnauthorizedException('No hay sesion que refrescar');
+    if (!tokenRefresco) throw new UnauthorizedException('No hay sesión que refrescar');
 
     const sesion = await this.tokens.buscarSesionVigente(tokenRefresco);
-    if (!sesion) throw new UnauthorizedException('La sesion expiro, vuelve a ingresar');
+    if (!sesion) throw new UnauthorizedException('La sesión expiró, vuelve a ingresar');
 
     if (sesion.usuario.estado === EstadoUsuario.SUSPENDIDO) {
       await this.tokens.revocarSesionesDe(sesion.usuarioId);
-      throw new UnauthorizedException('Esta cuenta esta suspendida');
+      throw new UnauthorizedException('Esta cuenta está suspendida');
     }
 
     await this.tokens.revocarSesion(tokenRefresco);
@@ -173,7 +173,7 @@ export class AuthService {
 
   async verificarEmail(token: string): Promise<void> {
     const usuario = await this.tokens.consumirTokenUsuario(token, TipoToken.VERIFICACION_EMAIL);
-    if (!usuario) throw new BadRequestException('El enlace no es valido o ya vencio');
+    if (!usuario) throw new BadRequestException('El enlace no es válido o ya venció');
 
     await this.prisma.usuario.update({
       where: { id: usuario.id },
@@ -205,7 +205,7 @@ export class AuthService {
   /** Cambiar la contrasena cierra todas las sesiones abiertas. */
   async restablecer(token: string, password: string): Promise<void> {
     const usuario = await this.tokens.consumirTokenUsuario(token, TipoToken.RECUPERACION_PASSWORD);
-    if (!usuario) throw new BadRequestException('El enlace no es valido o ya vencio');
+    if (!usuario) throw new BadRequestException('El enlace no es válido o ya venció');
 
     await this.prisma.usuario.update({
       where: { id: usuario.id },
@@ -224,7 +224,7 @@ export class AuthService {
   /** Activa una cuenta creada por invitacion desde el panel. */
   async activarInvitacion(token: string, password: string): Promise<void> {
     const usuario = await this.tokens.consumirTokenUsuario(token, TipoToken.INVITACION);
-    if (!usuario) throw new BadRequestException('La invitacion no es valida o ya vencio');
+    if (!usuario) throw new BadRequestException('La invitación no es válida o ya venció');
 
     await this.prisma.usuario.update({
       where: { id: usuario.id },
@@ -242,10 +242,10 @@ export class AuthService {
     passwordNueva: string,
   ): Promise<void> {
     const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId } });
-    if (!usuario?.passwordHash) throw new UnauthorizedException('Sesion no valida');
+    if (!usuario?.passwordHash) throw new UnauthorizedException('Sesión no válida');
 
     const coincide = await verify(usuario.passwordHash, passwordActual).catch(() => false);
-    if (!coincide) throw new BadRequestException('La contrasena actual no coincide');
+    if (!coincide) throw new BadRequestException('La contraseña actual no coincide');
 
     await this.prisma.usuario.update({
       where: { id: usuarioId },
@@ -274,7 +274,7 @@ export class AuthService {
       },
     });
 
-    if (!usuario) throw new UnauthorizedException('Sesion no valida');
+    if (!usuario) throw new UnauthorizedException('Sesión no válida');
 
     return {
       id: usuario.id,

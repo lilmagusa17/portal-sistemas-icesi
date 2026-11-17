@@ -82,7 +82,7 @@ export class GaleriasService extends ContenidoService {
     const repetido = await this.prismaService.itemGaleria.findUnique({
       where: { galeriaId_medioId: { galeriaId, medioId: dto.medioId } },
     });
-    if (repetido) throw new ConflictException('Ese archivo ya esta en la galeria');
+    if (repetido) throw new ConflictException('Ese archivo ya está en la galería');
 
     const item = await this.prismaService.itemGaleria.create({
       data: {
@@ -110,7 +110,7 @@ export class GaleriasService extends ContenidoService {
     const item = await this.prismaService.itemGaleria.findFirst({
       where: { id: itemId, galeriaId },
     });
-    if (!item) throw new NotFoundException('El elemento no esta en esta galeria');
+    if (!item) throw new NotFoundException('El elemento no está en esta galería');
 
     await this.prismaService.itemGaleria.delete({ where: { id: itemId } });
 
@@ -129,7 +129,7 @@ export class GaleriasService extends ContenidoService {
     const conocidos = new Set(items.map((item) => item.id));
 
     if (idsEnOrden.length !== items.length || idsEnOrden.some((id) => !conocidos.has(id))) {
-      throw new ConflictException('La lista debe incluir exactamente los elementos de la galeria');
+      throw new ConflictException('La lista debe incluir exactamente los elementos de la galería');
     }
 
     await this.prismaService.$transaction(

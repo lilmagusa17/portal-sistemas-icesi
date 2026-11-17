@@ -53,7 +53,7 @@ export class UsuariosController {
   @ApiOperation({ summary: 'Reenvia la invitacion de una cuenta sin activar' })
   async reenviar(@Param('id') id: string, @UsuarioActual() actor: UsuarioAutenticado) {
     await this.usuarios.reenviarInvitacion(id, actor.id);
-    return { mensaje: 'Invitacion reenviada' };
+    return { mensaje: 'Invitación reenviada' };
   }
 
   @Patch(':id')

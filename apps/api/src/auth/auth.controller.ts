@@ -120,7 +120,7 @@ export class AuthController {
   ): Promise<MensajeDto> {
     await this.auth.cerrarSesion(this.leerRefresco(peticion));
     this.limpiarCookies(respuesta);
-    return { mensaje: 'Sesion cerrada' };
+    return { mensaje: 'Sesión cerrada' };
   }
 
   @Get('yo')
@@ -152,7 +152,7 @@ export class AuthController {
     await this.auth.solicitarRecuperacion(dto.email);
     // Respuesta identica exista o no la cuenta.
     return {
-      mensaje: 'Si el correo tiene una cuenta, enviamos un enlace para restablecer la contrasena',
+      mensaje: 'Si el correo tiene una cuenta, enviamos un enlace para restablecer la contraseña',
     };
   }
 
@@ -168,7 +168,7 @@ export class AuthController {
   ): Promise<MensajeDto> {
     await this.auth.restablecer(dto.token, dto.password);
     this.limpiarCookies(respuesta);
-    return { mensaje: 'Contrasena actualizada, vuelve a ingresar' };
+    return { mensaje: 'Contraseña actualizada, vuelve a ingresar' };
   }
 
   @Post('activar-invitacion')
@@ -194,6 +194,6 @@ export class AuthController {
   ): Promise<MensajeDto> {
     await this.auth.cambiarPassword(usuario.id, dto.passwordActual, dto.passwordNueva);
     this.limpiarCookies(respuesta);
-    return { mensaje: 'Contrasena actualizada, vuelve a ingresar' };
+    return { mensaje: 'Contraseña actualizada, vuelve a ingresar' };
   }
 }

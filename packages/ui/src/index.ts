@@ -25,5 +25,11 @@ export {
   type PropiedadesEncabezado,
   type PropiedadesSeccion,
 } from './componentes/bloques';
+export {
+  Casilla,
+  Seleccion,
+  type PropiedadesCasilla,
+  type PropiedadesSeleccion,
+} from './componentes/opciones';
 export { Alerta, type PropiedadesAlerta } from './componentes/alerta';
 export * from './iconos';

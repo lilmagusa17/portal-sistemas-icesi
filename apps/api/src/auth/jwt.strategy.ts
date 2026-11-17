@@ -41,7 +41,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
 
     if (!usuario || usuario.estado === EstadoUsuario.SUSPENDIDO) {
-      throw new UnauthorizedException('Sesion no valida');
+      throw new UnauthorizedException('Sesión no válida');
     }
 
     return {

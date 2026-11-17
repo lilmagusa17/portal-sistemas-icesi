@@ -100,6 +100,16 @@ const CONFIGURACION = [
       facultad: 'Facultad Barberi de Ingeniería, Diseño y Ciencias Aplicadas',
     },
   },
+  {
+    clave: 'inscripciones',
+    descripcion: 'Convocatoria vigente del cuestionario de inscripción y si está abierta',
+    valor: {
+      convocatoria: '2027-1',
+      abierta: true,
+      mensajeCierre:
+        'Las inscripciones para esta convocatoria están cerradas. Escríbenos y te avisamos cuando abra la siguiente.',
+    },
+  },
 ];
 
 /**

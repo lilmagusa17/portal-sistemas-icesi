@@ -16,14 +16,14 @@ const MINIMO_CONTRASENA = 10;
 
 export class RegistroDto {
   @ApiProperty({ example: 'aspirante@correo.com' })
-  @IsEmail({}, { message: 'Escribe un correo valido' })
+  @IsEmail({}, { message: 'Escribe un correo válido' })
   @MaxLength(180)
   email!: string;
 
   @ApiProperty({ minLength: MINIMO_CONTRASENA })
   @IsString()
   @MinLength(MINIMO_CONTRASENA, {
-    message: `La contrasena debe tener al menos ${MINIMO_CONTRASENA} caracteres`,
+    message: `La contraseña debe tener al menos ${MINIMO_CONTRASENA} caracteres`,
   })
   @MaxLength(128)
   password!: string;
@@ -42,7 +42,7 @@ export class RegistroDto {
 
   @ApiPropertyOptional({ example: '3001234567' })
   @IsOptional()
-  @Matches(/^[0-9+\s()-]{7,20}$/, { message: 'Escribe un telefono valido' })
+  @Matches(/^[0-9+\s()-]{7,20}$/, { message: 'Escribe un teléfono válido' })
   telefono?: string;
 
   @ApiProperty({

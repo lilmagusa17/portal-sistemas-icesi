@@ -10,6 +10,7 @@ import { validarEntorno } from './config/env.validation';
 import { ContenidoModule } from './contenido/contenido.module';
 import { CorreoModule } from './correo/correo.module';
 import { HealthModule } from './health/health.module';
+import { InscripcionesModule } from './inscripciones/inscripciones.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 
@@ -30,6 +31,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     AuthModule,
     UsuariosModule,
     ContenidoModule,
+    InscripcionesModule,
     HealthModule,
   ],
   providers: [

@@ -59,6 +59,13 @@ export class EventosController {
     return construirRespuestaPaginada(datos, total, paginacion);
   }
 
+  @Get('mis-registros')
+  @ApiCookieAuth('acceso')
+  @ApiOperation({ summary: 'Eventos a los que se registro quien esta en sesion' })
+  misRegistros(@UsuarioActual() usuario: UsuarioAutenticado) {
+    return this.eventos.misRegistros(usuario);
+  }
+
   @Get(':slug')
   @Publico()
   @ApiOperation({ summary: 'Detalle publico por slug' })

@@ -20,6 +20,7 @@ import {
 import { BloquesContenido } from '../../../../componentes/bloques-contenido';
 import { CabeceraPagina } from '../../../../componentes/cabecera-pagina';
 import { MedioImagen } from '../../../../componentes/medio-imagen';
+import { RegistroEvento } from '../../../../componentes/registro-evento';
 import { cupoRestante } from '../../../../componentes/tarjeta-evento';
 import { eventoPorSlug } from '../../../../lib/contenido';
 import { esFutura, fechaLarga, franjaEvento } from '../../../../lib/formato';
@@ -40,10 +41,10 @@ export async function generateMetadata({ params }: Parametros): Promise<Metadata
 /**
  * Detalle de un evento.
  *
- * El registro nativo llega en la Fase 6, junto con el cuestionario de
- * inscripcion: ambos escriben datos personales y comparten la casilla de
- * autorizacion de tratamiento de datos. Mientras tanto, si el evento trae
- * `enlaceExterno` se usa como boton de registro, y si no, se invita a escribir.
+ * El registro se hace aqui mismo: con cuenta basta un boton y sin cuenta se
+ * piden nombre, correo y la autorizacion de tratamiento de datos. Si el evento
+ * tiene `enlaceExterno` (una charla que inscribe la Universidad, por ejemplo)
+ * ese enlace manda y no se ofrece el formulario propio.
  */
 export default async function PaginaEvento({ params }: Parametros) {
   const { slug } = await params;
@@ -147,12 +148,10 @@ export default async function PaginaEvento({ params }: Parametros) {
                   <IconoEnlaceExterno className="size-4" />
                 </a>
               ) : (
-                <Link
-                  href="/contacto"
-                  className={cn(variantesBoton({ variante: 'secundario', ancho: 'completo' }))}
-                >
-                  Escríbenos para asistir
-                </Link>
+                <div className="border-borde flex flex-col gap-4 border-t pt-5">
+                  <h3 className="text-titulo-4 font-bold">Regístrate</h3>
+                  <RegistroEvento slug={evento.slug} />
+                </div>
               )}
             </TarjetaCuerpo>
           </Tarjeta>

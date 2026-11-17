@@ -14,7 +14,7 @@ export class CrearPaginaDto {
   })
   @IsOptional()
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-    message: 'El slug solo admite minusculas, numeros y guiones',
+    message: 'El slug solo admite minúsculas, números y guiones',
   })
   @MaxLength(80)
   slug?: string;

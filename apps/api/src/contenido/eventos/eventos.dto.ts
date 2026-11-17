@@ -2,7 +2,9 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Modalidad, Visibilidad } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDate,
+  IsEmail,
   IsEnum,
   IsInt,
   IsObject,
@@ -87,9 +89,9 @@ export class RegistrarseEventoDto {
   @MaxLength(120)
   nombre?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Correo de quien se registra sin tener cuenta' })
   @IsOptional()
-  @IsString()
+  @IsEmail()
   @MaxLength(180)
   email?: string;
 
@@ -98,4 +100,13 @@ export class RegistrarseEventoDto {
   @IsString()
   @MaxLength(20)
   telefono?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Autorizacion de tratamiento de datos personales (Ley 1581 de 2012). ' +
+      'Obligatoria para quien se registra sin cuenta.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  autorizaDatos?: boolean;
 }

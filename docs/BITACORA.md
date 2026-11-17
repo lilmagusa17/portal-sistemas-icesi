@@ -168,5 +168,61 @@ porque no ejercía esos dos filtros.
 - `sitemap.xml` publica 16 direcciones, incluidas las de contenido.
 - Revisado en escritorio y en 375 px de ancho.
 
-**Pendiente de fases siguientes:** registro a eventos y cuestionario de inscripción (Fase 6),
-panel de administración (Fase 7), subida real de medios (Fase 9).
+**Pendiente de fases siguientes:** panel de administración (Fase 7), subida real de medios
+(Fase 9).
+
+## Fase 6 — Inscripción, registro a eventos y portal del aspirante
+
+**Objetivo:** que el sitio pueda recibir datos, no solo mostrarlos. Es la primera fase con
+escritura desde el público: cuestionario de inscripción, registro a eventos, cuenta de aspirante
+y portal donde esa persona ve en qué va su proceso.
+
+### Qué quedó
+
+| Flujo | Ruta | Sin cuenta |
+|---|---|---|
+| Cuestionario de inscripción | `/inscripcion` → `/inscripcion/listo` | Sí |
+| Registro a un evento | `/eventos/[slug]` | Sí |
+| Crear cuenta | `/registro` | — |
+| Ingresar y salir | `/ingreso` | — |
+| Portal personal | `/aspirante` | No |
+
+En la API: módulo `inscripciones` (formulario vigente, envío, listado y resumen para admisiones,
+cambio de estado), `GET /eventos/mis-registros`, autorización obligatoria en el registro de
+invitados y dos correos nuevos (acuse de inscripción y confirmación de evento).
+
+| Decisión | Por qué |
+|---|---|
+| Las preguntas viven en la base (`FormularioInscripcion.esquema`), no en el código | El programa cambia el cuestionario sin migración ni despliegue, y cada inscripción queda atada a la versión con la que se llenó |
+| El esquema y las respuestas se validan con Zod en el servidor, campo por campo | Un `Json` libre no es excusa para guardar lo que llegue: solo se guardan los campos que el esquema declara |
+| Esa validación no se comparte con la web | `apps/api` no depende de `@plataforma/types`; la web pinta `required` y `type` nativos y muestra los errores que devuelve la API, que es la autoridad |
+| El navegador nunca habla con la API | Los formularios llaman *server actions*; la web reenvía con las cookies y las copia de vuelta. Así siguen siendo `httpOnly` y en producción la API puede vivir en otro host sin depender de cookies entre dominios |
+| La cabecera no lee la sesión en el servidor | Leer la cookie volvería dinámica cada página del sitio público y se perdería el caché de la Fase 5. El enlace de cuenta lo resuelve `/sesion/estado` desde el navegador |
+| El cuestionario usa un solo `form` partido en pasos, con las respuestas anteriores como campos ocultos | Un `required` dentro de un bloque escondido con CSS bloquea el envío sin decir dónde; un campo oculto no se valida y sí se envía |
+| Una inscripción por convocatoria, y la página no ofrece el formulario si ya existe | Un doble clic o un reenvío llenaría la bandeja de admisiones con lo mismo, y mostrar un 409 en vez del estado no ayuda a nadie |
+| La autorización de datos (Ley 1581) se exige en el servidor, en los tres formularios | La casilla marcada en el navegador no prueba nada; sin autorización no se puede guardar |
+| Si el correo de confirmación falla, la respuesta sigue siendo un éxito | El dato ya quedó guardado: tumbar la respuesta haría que la persona reenviara el formulario y se llevara un 409 |
+| Envío de inscripción limitado a 3 por minuto por IP, más un campo trampa oculto | Es un formulario público y gratuito. El campo trampa (*honeypot*) está fuera del tabulador y oculto para lectores de pantalla: si llega con texto, el envío se descarta sin tocar la API |
+| El cuestionario guarda un borrador en el navegador mientras no se envía | Son tres pasos; cerrar la pestaña por error no debería costar empezar de nuevo. El borrador no sale del equipo de quien escribe y se borra al enviar |
+| Los mensajes de error de la API ahora llevan acentos | Los lee el visitante en pantalla, no solo el desarrollador en un log |
+
+**Qué no quedó, a propósito:** cancelar un registro a un evento, recuperación de contraseña con
+pantalla propia (el correo de recuperación ya existe; la pantalla entra con el panel) y el panel
+de admisiones para revisar inscripciones, que es Fase 7.
+
+### Verificación
+
+- `bash apps/api/scripts/probar-auth.sh`: 49 comprobaciones contra la API real, todas pasan. Las
+  15 nuevas cubren el formulario público, el listado de admisiones por rol, inscripción sin
+  autorización (400), completa (201) y repetida (409), y el registro a eventos con y sin sesión.
+- Flujos recorridos en el navegador: crear cuenta → portal vacío → cuestionario en tres pasos →
+  acuse → inscripción visible en el portal con sus respuestas y su estado; registro al evento con
+  sesión (botón) y sin sesión (nombre, correo y autorización); cerrar sesión; volver a ingresar
+  con clave incorrecta (error en pantalla, correo conservado) y correcta (al portal).
+- `/aspirante` sin sesión redirige a `/ingreso`; `/ingreso` y `/registro` con sesión redirigen al
+  portal.
+- Campo trampa: un envío con el campo oculto lleno devuelve el error genérico y no crea fila
+  (3 inscripciones antes y después).
+- Borrador: lo escrito sobrevive a recargar la página; se restaura por versión del cuestionario.
+- Las cinco páginas nuevas tienen un solo `h1`, sin saltos de nivel, y a 375 px no hay
+  desbordamiento horizontal.

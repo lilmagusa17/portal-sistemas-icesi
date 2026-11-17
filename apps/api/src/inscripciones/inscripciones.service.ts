@@ -1,0 +1,291 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { EstadoInscripcion, Prisma } from '@prisma/client';
+import { AuditoriaService } from '../auditoria/auditoria.service';
+import { construirRespuestaPaginada, type PaginacionDto } from '../comun/dto/paginacion.dto';
+import type { UsuarioAutenticado } from '../comun/tipos/usuario-autenticado';
+import { CorreoService } from '../correo/correo.service';
+import { PrismaService } from '../prisma/prisma.service';
+import type {
+  CambiarEstadoInscripcionDto,
+  CrearInscripcionDto,
+  FiltroInscripcionesDto,
+} from './dto/inscripciones.dto';
+import { camposDelEsquema, leerEsquema, validarRespuestas } from './esquema-formulario';
+
+/** Clave de configuracion con la convocatoria vigente y si esta abierta. */
+const CLAVE_CONFIGURACION = 'inscripciones';
+
+type AjustesInscripcion = {
+  convocatoria?: string;
+  abierta?: boolean;
+  mensajeCierre?: string;
+};
+
+@Injectable()
+export class InscripcionesService {
+  private readonly logger = new Logger(InscripcionesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditoria: AuditoriaService,
+    private readonly correo: CorreoService,
+  ) {}
+
+  /**
+   * Convocatoria por defecto cuando no hay ninguna configurada: el periodo
+   * siguiente al actual. Entre enero y junio se inscribe para el segundo
+   * semestre del mismo ano; de julio en adelante, para el primero del que
+   * viene.
+   */
+  private convocatoriaPorDefecto(hoy = new Date()): string {
+    const mes = hoy.getMonth() + 1;
+    return mes <= 6 ? `${hoy.getFullYear()}-2` : `${hoy.getFullYear() + 1}-1`;
+  }
+
+  private async ajustes(): Promise<AjustesInscripcion> {
+    const fila = await this.prisma.configuracion.findUnique({
+      where: { clave: CLAVE_CONFIGURACION },
+    });
+    return (fila?.valor as AjustesInscripcion | undefined) ?? {};
+  }
+
+  /** Formulario publicado, con su version y el estado de la convocatoria. */
+  async formularioActivo() {
+    const formulario = await this.prisma.formularioInscripcion.findFirst({
+      where: { activo: true },
+      orderBy: { version: 'desc' },
+    });
+
+    if (!formulario) {
+      throw new NotFoundException('Todavía no hay un formulario de inscripción publicado');
+    }
+
+    const ajustes = await this.ajustes();
+
+    return {
+      version: formulario.version,
+      titulo: formulario.titulo,
+      descripcion: formulario.descripcion,
+      // Se lee con el esquema para no publicar un formulario mal definido.
+      esquema: leerEsquema(formulario.esquema),
+      convocatoria: ajustes.convocatoria ?? this.convocatoriaPorDefecto(),
+      abierta: ajustes.abierta ?? true,
+      mensajeCierre: ajustes.mensajeCierre ?? null,
+    };
+  }
+
+  /** Correo de la persona, tomado del primer campo de tipo email del esquema. */
+  private correoDeLasRespuestas(
+    esquema: ReturnType<typeof leerEsquema>,
+    respuestas: Record<string, string | number | boolean>,
+  ): string | null {
+    const campo = camposDelEsquema(esquema).find((c) => c.tipo === 'email');
+    if (!campo) return null;
+    const valor = respuestas[campo.id];
+    return typeof valor === 'string' ? valor.toLowerCase() : null;
+  }
+
+  private nombreDeLasRespuestas(respuestas: Record<string, string | number | boolean>): string {
+    const nombre = respuestas['nombre'];
+    return typeof nombre === 'string' && nombre.trim() ? nombre.trim() : 'Hola';
+  }
+
+  /**
+   * Registra una inscripcion desde el sitio publico.
+   *
+   * La autorizacion de tratamiento de datos se exige aqui y no solo en el
+   * formulario: sin ella la Ley 1581 no permite guardar nada, asi que el
+   * servidor no puede confiar en que la casilla llego marcada.
+   */
+  async crear(dto: CrearInscripcionDto, usuario?: UsuarioAutenticado, ip?: string | null) {
+    if (!dto.autorizaDatos) {
+      throw new BadRequestException('Necesitamos tu autorización para tratar tus datos personales');
+    }
+
+    const formulario = await this.formularioActivo();
+
+    if (!formulario.abierta) {
+      throw new ConflictException(
+        formulario.mensajeCierre ?? 'Las inscripciones están cerradas por ahora',
+      );
+    }
+
+    const respuestas = validarRespuestas(formulario.esquema, dto.respuestas);
+    const correo = this.correoDeLasRespuestas(formulario.esquema, respuestas);
+
+    // Una persona por convocatoria: evita que un doble clic o un reenvio del
+    // formulario llene la bandeja de admisiones con la misma inscripcion.
+    const duplicada = await this.prisma.inscripcion.findFirst({
+      where: {
+        convocatoria: formulario.convocatoria,
+        ...(usuario
+          ? { aspiranteId: usuario.id }
+          : correo
+            ? { respuestas: { path: ['email'], equals: correo } }
+            : {}),
+      },
+      select: { id: true },
+    });
+
+    if (duplicada && (usuario || correo)) {
+      throw new ConflictException('Ya tenemos una inscripción tuya para esta convocatoria');
+    }
+
+    const fila = await this.prisma.inscripcion.create({
+      data: {
+        formulario: { connect: { version: formulario.version } },
+        ...(usuario ? { aspirante: { connect: { id: usuario.id } } } : {}),
+        convocatoria: formulario.convocatoria,
+        respuestas,
+        canal: dto.canal?.trim() ?? null,
+        autorizaDatos: true,
+      },
+      select: { id: true, estado: true, convocatoria: true, creadoEn: true },
+    });
+
+    await this.auditoria.registrar({
+      actorId: usuario?.id ?? null,
+      accion: 'inscripcion.crear',
+      entidad: 'Inscripcion',
+      entidadId: fila.id,
+      cambios: { convocatoria: fila.convocatoria, conSesion: Boolean(usuario) },
+      ip,
+    });
+
+    // La inscripcion ya quedo guardada, asi que un fallo de correo no puede
+    // tumbar la respuesta: el aspirante llenaria el formulario otra vez y se
+    // llevaria un 409 por duplicado.
+    const destinatario = usuario?.email ?? correo;
+    if (destinatario) {
+      try {
+        await this.correo.enviarConfirmacionInscripcion(
+          destinatario,
+          this.nombreDeLasRespuestas(respuestas),
+          fila.convocatoria,
+        );
+      } catch (error) {
+        this.logger.error(`No se pudo confirmar la inscripcion ${fila.id}`, error as Error);
+      }
+    }
+
+    return fila;
+  }
+
+  /** Inscripciones de quien esta en sesion. El aspirante solo ve las suyas. */
+  async mias(usuario: UsuarioAutenticado) {
+    return this.prisma.inscripcion.findMany({
+      where: { aspiranteId: usuario.id },
+      orderBy: { creadoEn: 'desc' },
+      select: {
+        id: true,
+        estado: true,
+        convocatoria: true,
+        respuestas: true,
+        creadoEn: true,
+        actualizadoEn: true,
+        formulario: { select: { version: true, titulo: true } },
+      },
+    });
+  }
+
+  async listarAdmin(filtro: FiltroInscripcionesDto) {
+    const where: Prisma.InscripcionWhereInput = {
+      ...(filtro.estado ? { estado: filtro.estado } : {}),
+      ...(filtro.convocatoria ? { convocatoria: filtro.convocatoria } : {}),
+    };
+
+    const [datos, total] = await this.prisma.$transaction([
+      this.prisma.inscripcion.findMany({
+        where,
+        orderBy: { creadoEn: filtro.orden },
+        skip: (filtro.pagina - 1) * filtro.limite,
+        take: filtro.limite,
+        select: {
+          id: true,
+          estado: true,
+          convocatoria: true,
+          canal: true,
+          respuestas: true,
+          creadoEn: true,
+          aspirante: { select: { id: true, email: true, nombre: true } },
+        },
+      }),
+      this.prisma.inscripcion.count({ where }),
+    ]);
+
+    return construirRespuestaPaginada(datos, total, filtro as PaginacionDto);
+  }
+
+  async obtener(id: string) {
+    const fila = await this.prisma.inscripcion.findUnique({
+      where: { id },
+      include: {
+        formulario: { select: { version: true, titulo: true, esquema: true } },
+        aspirante: { select: { id: true, email: true, nombre: true, apellido: true } },
+      },
+    });
+
+    if (!fila) throw new NotFoundException('Inscripción no encontrada');
+    return fila;
+  }
+
+  async cambiarEstado(
+    id: string,
+    dto: CambiarEstadoInscripcionDto,
+    actor: UsuarioAutenticado,
+    ip?: string | null,
+  ) {
+    const anterior = await this.prisma.inscripcion.findUnique({
+      where: { id },
+      select: { estado: true },
+    });
+    if (!anterior) throw new NotFoundException('Inscripción no encontrada');
+
+    const fila = await this.prisma.inscripcion.update({
+      where: { id },
+      data: {
+        estado: dto.estado,
+        ...(dto.notasInternas !== undefined ? { notasInternas: dto.notasInternas } : {}),
+      },
+      select: { id: true, estado: true, actualizadoEn: true },
+    });
+
+    await this.auditoria.registrar({
+      actorId: actor.id,
+      accion: 'inscripcion.cambiarEstado',
+      entidad: 'Inscripcion',
+      entidadId: id,
+      cambios: { de: anterior.estado, a: dto.estado },
+      ip,
+    });
+
+    return fila;
+  }
+
+  /** Cifras por estado para el panel. */
+  async resumen(convocatoria?: string) {
+    const agrupado = await this.prisma.inscripcion.groupBy({
+      by: ['estado'],
+      where: convocatoria ? { convocatoria } : {},
+      _count: { _all: true },
+    });
+
+    const porEstado = Object.fromEntries(
+      Object.values(EstadoInscripcion).map((estado) => [estado, 0]),
+    ) as Record<EstadoInscripcion, number>;
+
+    for (const fila of agrupado) porEstado[fila.estado] = fila._count._all;
+
+    return {
+      convocatoria: convocatoria ?? null,
+      total: Object.values(porEstado).reduce((suma, n) => suma + n, 0),
+      porEstado,
+    };
+  }
+}

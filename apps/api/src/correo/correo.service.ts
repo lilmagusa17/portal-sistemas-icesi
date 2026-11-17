@@ -63,8 +63,8 @@ export class CorreoService {
   async enviarVerificacion(para: string, nombre: string, enlace: string): Promise<void> {
     await this.enviar({
       para,
-      asunto: 'Confirma tu correo | Ingenieria de Sistemas Icesi',
-      texto: `Hola ${nombre}, confirma tu correo aqui: ${enlace}`,
+      asunto: 'Confirma tu correo | Ingeniería de Sistemas Icesi',
+      texto: `Hola ${nombre}, confirma tu correo aquí: ${enlace}`,
       html: plantilla({
         titulo: 'Confirma tu correo',
         cuerpo: `Hola ${nombre}, falta un paso para activar tu cuenta.`,
@@ -78,14 +78,59 @@ export class CorreoService {
   async enviarRecuperacion(para: string, nombre: string, enlace: string): Promise<void> {
     await this.enviar({
       para,
-      asunto: 'Restablece tu contrasena | Ingenieria de Sistemas Icesi',
-      texto: `Hola ${nombre}, restablece tu contrasena aqui: ${enlace}`,
+      asunto: 'Restablece tu contraseña | Ingeniería de Sistemas Icesi',
+      texto: `Hola ${nombre}, restablece tu contraseña aquí: ${enlace}`,
       html: plantilla({
-        titulo: 'Restablece tu contrasena',
-        cuerpo: `Hola ${nombre}, puedes definir una contrasena nueva desde este enlace.`,
-        textoBoton: 'Cambiar contrasena',
+        titulo: 'Restablece tu contraseña',
+        cuerpo: `Hola ${nombre}, puedes definir una contraseña nueva desde este enlace.`,
+        textoBoton: 'Cambiar contraseña',
         enlace,
         nota: 'El enlace vence en una hora. Si no lo pediste, ignora este mensaje.',
+      }),
+    });
+  }
+
+  /** Acuse de recibo de una inscripcion. No promete admision, solo recepcion. */
+  async enviarConfirmacionInscripcion(
+    para: string,
+    nombre: string,
+    convocatoria: string,
+  ): Promise<void> {
+    const enlace = `${this.config.get('WEB_ORIGIN', { infer: true })}/aspirante`;
+
+    await this.enviar({
+      para,
+      asunto: 'Recibimos tu inscripción | Ingeniería de Sistemas Icesi',
+      texto: `${nombre}, recibimos tu inscripción para la convocatoria ${convocatoria}. Puedes seguirla en ${enlace}`,
+      html: plantilla({
+        titulo: 'Recibimos tu inscripción',
+        cuerpo: `${nombre}, registramos tus datos para la convocatoria ${convocatoria}. El equipo de admisiones los revisa y te contacta.`,
+        textoBoton: 'Ver el estado de mi inscripción',
+        enlace,
+        nota: 'Si no fuiste tú quien se inscribió, escríbenos y lo damos de baja.',
+      }),
+    });
+  }
+
+  /** Confirmacion de registro a un evento, con la fecha ya formateada. */
+  async enviarConfirmacionEvento(
+    para: string,
+    nombre: string,
+    evento: { titulo: string; slug: string; cuando: string; lugar: string | null },
+  ): Promise<void> {
+    const enlace = `${this.config.get('WEB_ORIGIN', { infer: true })}/eventos/${evento.slug}`;
+    const donde = evento.lugar ? ` en ${evento.lugar}` : '';
+
+    await this.enviar({
+      para,
+      asunto: `Tu registro a ${evento.titulo} | Ingeniería de Sistemas Icesi`,
+      texto: `${nombre}, quedaste registrado en "${evento.titulo}", ${evento.cuando}${donde}. Detalles en ${enlace}`,
+      html: plantilla({
+        titulo: 'Quedaste registrado',
+        cuerpo: `${nombre}, te esperamos en "${evento.titulo}", ${evento.cuando}${donde}.`,
+        textoBoton: 'Ver el evento',
+        enlace,
+        nota: 'Si no puedes asistir, no tienes que hacer nada.',
       }),
     });
   }
@@ -93,14 +138,14 @@ export class CorreoService {
   async enviarInvitacion(para: string, nombre: string, enlace: string): Promise<void> {
     await this.enviar({
       para,
-      asunto: 'Tu acceso al portal | Ingenieria de Sistemas Icesi',
-      texto: `Hola ${nombre}, activa tu acceso aqui: ${enlace}`,
+      asunto: 'Tu acceso al portal | Ingeniería de Sistemas Icesi',
+      texto: `Hola ${nombre}, activa tu acceso aquí: ${enlace}`,
       html: plantilla({
         titulo: 'Activa tu acceso',
-        cuerpo: `Hola ${nombre}, el programa te creo una cuenta en el portal.`,
-        textoBoton: 'Definir mi contrasena',
+        cuerpo: `Hola ${nombre}, el programa te creó una cuenta en el portal.`,
+        textoBoton: 'Definir mi contraseña',
         enlace,
-        nota: 'El enlace vence en siete dias.',
+        nota: 'El enlace vence en siete días.',
       }),
     });
   }

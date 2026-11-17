@@ -107,6 +107,31 @@ revisar "registro sin autorizar datos" 400 \
 revisar "correo repetido" 409 \
   "$(codigo POST "$API/auth/registro" "" "{\"email\":\"$CORREO\",\"password\":\"ClaveDePrueba2026\",\"nombre\":\"Ana\",\"autorizaDatos\":true}")"
 
+echo "== Inscripciones =="
+EVENTO="open-house-ingenieria-de-sistemas"
+CORREO_INS="aspirante.inscripcion+$MARCA@correo.com"
+RESPUESTAS="{\"nombre\":\"Ana\",\"apellido\":\"Prueba\",\"email\":\"$CORREO_INS\",\"telefono\":\"3001234567\",\"ciudad\":\"Cali\",\"colegio\":\"Colegio de prueba\",\"anioGrado\":2026,\"interes\":\"Inteligencia artificial\",\"autorizaDatos\":true}"
+
+revisar "GET /inscripciones/formulario publico" 200 "$(codigo GET "$API/inscripciones/formulario")"
+revisar "listado de admisiones sin sesion" 401 "$(codigo GET "$API/inscripciones/admin")"
+revisar "listado de admisiones como aspirante" 403 "$(codigo GET "$API/inscripciones/admin" "$ASPIRANTE")"
+revisar "listado de admisiones como admin" 200 "$(codigo GET "$API/inscripciones/admin" "$ADMIN")"
+revisar "resumen por estado como admin" 200 "$(codigo GET "$API/inscripciones/admin/resumen" "$ADMIN")"
+
+# El POST de inscripciones admite tres por minuto: estas son exactamente tres.
+revisar "inscripcion sin autorizar datos" 400   "$(codigo POST "$API/inscripciones" "" "{\"respuestas\":$RESPUESTAS,\"autorizaDatos\":false}")"
+revisar "inscripcion completa" 201   "$(codigo POST "$API/inscripciones" "" "{\"respuestas\":$RESPUESTAS,\"autorizaDatos\":true,\"canal\":\"prueba-de-humo\"}")"
+revisar "inscripcion repetida en la convocatoria" 409   "$(codigo POST "$API/inscripciones" "" "{\"respuestas\":$RESPUESTAS,\"autorizaDatos\":true}")"
+revisar "inscripciones propias con sesion" 200 "$(codigo GET "$API/inscripciones/mias" "$ASPIRANTE")"
+
+echo "== Registro a eventos =="
+revisar "mis registros sin sesion" 401 "$(codigo GET "$API/eventos/mis-registros")"
+revisar "mis registros con sesion" 200 "$(codigo GET "$API/eventos/mis-registros" "$ASPIRANTE")"
+revisar "invitado sin autorizar datos" 400   "$(codigo POST "$API/eventos/$EVENTO/registros" "" "{\"nombre\":\"Invitado\",\"email\":\"invitado+$MARCA@correo.com\"}")"
+revisar "invitado con autorizacion" 201   "$(codigo POST "$API/eventos/$EVENTO/registros" "" "{\"nombre\":\"Invitado\",\"email\":\"invitado+$MARCA@correo.com\",\"autorizaDatos\":true}")"
+revisar "invitado repetido en el evento" 409   "$(codigo POST "$API/eventos/$EVENTO/registros" "" "{\"nombre\":\"Invitado\",\"email\":\"invitado+$MARCA@correo.com\",\"autorizaDatos\":true}")"
+revisar "registro con sesion de aspirante" 201   "$(codigo POST "$API/eventos/$EVENTO/registros" "$ASPIRANTE" '{}')"
+
 echo "== Limite de peticiones =="
 for _ in 1 2 3 4 5 6; do
   ULTIMO="$(codigo POST "$API/auth/ingreso" "" '{"email":"nadie@correo.com","password":"loQueSea2026"}')"

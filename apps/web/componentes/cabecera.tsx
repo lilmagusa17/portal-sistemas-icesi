@@ -5,13 +5,16 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { cn, IconoCerrar, IconoMenu, variantesBoton } from '@plataforma/ui';
 import { NAVEGACION, NOMBRE_PROGRAMA, NOMBRE_UNIVERSIDAD } from '../lib/rutas';
+import { EnlaceSesion } from './enlace-sesion';
 
 /**
  * Cabecera del sitio publico.
  *
  * Es un componente de cliente porque necesita la ruta actual para marcar la
  * seccion y abrir o cerrar el menu en movil. El resto del sitio se renderiza
- * en el servidor.
+ * en el servidor. La sesion no se consulta aqui: el sitio publico se sirve
+ * cacheado y leer la cookie volveria dinamica cada pagina. De eso se encarga
+ * `EnlaceSesion`, que pregunta por su cuenta.
  */
 export function Cabecera() {
   const ruta = usePathname();
@@ -63,15 +66,15 @@ export function Cabecera() {
           </ul>
         </nav>
 
-        <Link
-          href="/contacto"
-          className={cn(
-            variantesBoton({ variante: 'primario', tamano: 'pequeno' }),
-            'ml-auto hidden lg:ml-0 lg:inline-flex',
-          )}
-        >
-          Contáctanos
-        </Link>
+        <div className="ml-auto hidden items-center gap-2 lg:ml-0 lg:flex">
+          <EnlaceSesion tamano="pequeno" />
+          <Link
+            href="/inscripcion"
+            className={cn(variantesBoton({ variante: 'primario', tamano: 'pequeno' }))}
+          >
+            Inscríbete
+          </Link>
+        </div>
 
         <button
           type="button"
@@ -104,12 +107,15 @@ export function Cabecera() {
                 </li>
               ))}
             </ul>
-            <Link
-              href="/contacto"
-              className={cn(variantesBoton({ variante: 'primario', ancho: 'completo' }), 'mt-4')}
-            >
-              Contáctanos
-            </Link>
+            <div className="mt-4 flex flex-col gap-2">
+              <Link
+                href="/inscripcion"
+                className={cn(variantesBoton({ variante: 'primario', ancho: 'completo' }))}
+              >
+                Inscríbete
+              </Link>
+              <EnlaceSesion variante="secundario" ancho="completo" />
+            </div>
           </nav>
         </div>
       )}
