@@ -1,0 +1,124 @@
+/**
+ * Sistema visual Icesi — tokens.
+ * Fuente: Manual de identidad Icesi 2026-2 (paleta, tipografia, iconografia).
+ *
+ * Reglas del manual que estos tokens hacen cumplir:
+ * - La paleta complementaria nunca se usa sola: siempre como apoyo del azul.
+ * - Los titulares pueden ir en morado siempre que sean legibles (texto grande).
+ * - El texto se alinea a la izquierda; el centrado se reserva a textos breves.
+ * - El interlineado debe ser holgado.
+ *
+ * Los pares de color permitidos estan verificados en
+ * packages/ui/scripts/verificar-contraste.mjs (corre en CI).
+ */
+
+@theme {
+  /* ---------------------------------------------------------- paleta principal */
+  --color-azul: #5454e9; /* Pantone 2131 C */
+  --color-blanco: #ffffff;
+
+  /* ------------------------------------------------------ paleta complementaria */
+  --color-morado: #865cf0; /* Pantone 2665 C */
+  --color-verde: #4cb979; /* Pantone 2251 C */
+  --color-amarillo: #e4eb60; /* Pantone 381 C */
+  --color-naranja: #e9683b; /* Pantone Orange 21 C */
+  --color-gris-1: #88898c; /* Pantone 423 C */
+  --color-gris-2: #cecfd4; /* Pantone 420 C */
+  --color-negro: #000000;
+
+  /* --------------------------------------------------------- roles semanticos */
+  --color-fondo: var(--color-blanco);
+  --color-fondo-sutil: #f6f6fa;
+  --color-texto: var(--color-negro);
+  --color-texto-suave: rgb(0 0 0 / 0.66);
+  --color-texto-tenue: rgb(0 0 0 / 0.48);
+  --color-borde: var(--color-gris-2);
+  --color-borde-fuerte: var(--color-gris-1);
+  --color-acento: var(--color-morado); /* acento del programa */
+
+  /* ------------------------------------------------------------- tipografia */
+  --font-sans:
+    var(--fuente-plus-jakarta), 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.5;
+  --text-menor: 0.875rem;
+  --text-menor--line-height: 1.6;
+  --text-base: 1rem;
+  --text-base--line-height: 1.7;
+  --text-guia: 1.125rem;
+  --text-guia--line-height: 1.7;
+  --text-titulo-4: 1.375rem;
+  --text-titulo-4--line-height: 1.35;
+  --text-titulo-3: 1.75rem;
+  --text-titulo-3--line-height: 1.25;
+  --text-titulo-2: 2.25rem;
+  --text-titulo-2--line-height: 1.15;
+  --text-titulo-1: 3rem;
+  --text-titulo-1--line-height: 1.08;
+  --text-despliegue: 4rem;
+  --text-despliegue--line-height: 1.02;
+
+  /* ------------------------------------------------------------------ formas */
+  /* Iconografia angular: esquinas rectas. Los contenedores usan radios sobrios. */
+  --radius-nulo: 0px;
+  --radius-sutil: 4px;
+  --radius-media: 8px;
+  --radius-amplia: 16px;
+
+  --shadow-tarjeta: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+  --shadow-elevada: 0 2px 4px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.1);
+
+  /* ------------------------------------------------------------ movimiento */
+  --ease-icesi: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.7;
+    /* Manual: los textos deben alinearse a la izquierda. */
+    text-align: left;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-azul);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-azul);
+    color: var(--color-blanco);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
