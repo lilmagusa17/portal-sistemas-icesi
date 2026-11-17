@@ -78,3 +78,29 @@ Reglas que el código hace cumplir:
 - El texto se alinea a la izquierda y la tipografía es Plus Jakarta Sans.
 
 `pnpm --filter @plataforma/ui contraste` verifica estas combinaciones y corre en CI.
+
+## Autenticación y roles
+
+| Rol | Puede |
+|---|---|
+| `ADMIN` | Todo: contenido, usuarios, configuración |
+| `EDITOR` | Contenido, eventos, galerías, novedades |
+| `ESTUDIANTE` | Portal interno y su perfil |
+| `ASPIRANTE` | Su inscripción y los eventos en que se registró |
+
+- Contraseñas con argon2id; token de acceso JWT de 15 min y refresco rotatorio, ambos en
+  cookies `httpOnly`.
+- El guardia JWT es global: todo endpoint exige sesión salvo los marcados `@Publico()`.
+- El registro público siempre crea un `ASPIRANTE`. Las cuentas con permisos se crean por
+  invitación desde el panel y la contraseña la define quien recibe la invitación.
+- Sin `RESEND_API_KEY`, los correos de verificación, recuperación e invitación se escriben en
+  el log del servidor con su enlace.
+
+El administrador inicial lo crea el seed con `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`
+(ver `apps/api/.env.example`). Cambia esa contraseña después del primer ingreso.
+
+Prueba de humo de los flujos (requiere la API corriendo y el seed cargado):
+
+```bash
+bash apps/api/scripts/probar-auth.sh
+```

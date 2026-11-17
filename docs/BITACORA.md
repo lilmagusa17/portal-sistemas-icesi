@@ -71,3 +71,57 @@ Comunicaciones; cambiarlo es editar un token.
 
 **Pendiente antes de producción:** confirmar la licencia comercial de Plus Jakarta Sans,
 como advierte el manual.
+
+## Fase 4 — Autenticación, roles y CRUD de contenido
+
+**Objetivo:** los cuatro roles existen, la API queda documentada y los permisos probados.
+
+### Autenticación
+
+| Decisión | Por qué |
+|---|---|
+| Contraseñas con **argon2id** (`@node-rs/argon2`) | Ganador del Password Hashing Competition; el binding en Rust trae binarios precompilados y no exige compilar en Windows |
+| Token de acceso JWT de 15 min en cookie `httpOnly` | El JavaScript de la página nunca ve el token, así que un XSS no se lo puede llevar |
+| Refresco opaco de 256 bits, guardado **hasheado**, con rotación | Si se filtra la base, los tokens no sirven; cada refresco revoca el anterior |
+| Cookie de refresco limitada a `path=/api/v1/auth` | No viaja en las peticiones normales |
+| La estrategia JWT consulta el usuario en **cada** petición | Un cambio de rol o una suspensión surten efecto de inmediato, sin esperar a que venza el token |
+| Guardia JWT **global** con `@Publico()` como excepción | Olvidar proteger un endpoint lo deja cerrado, no abierto |
+| Tokens de un solo uso (verificación, recuperación, invitación) con SHA-256 | Tienen 256 bits de entropía: no hay nada que adivinar por fuerza bruta, y así la verificación es rápida |
+| `/auth/recuperar` responde lo mismo exista o no la cuenta | El formulario no sirve para averiguar qué correos están registrados |
+| El ingreso verifica contra un hash señuelo cuando el correo no existe | Mismo tiempo de respuesta: tampoco se filtra por medición |
+| Límite de 5 intentos por minuto en los endpoints con credenciales | Frena el ensayo de contraseñas sin molestar al uso normal |
+| Cambiar o restablecer contraseña revoca todas las sesiones | Si alguien más estaba dentro, queda fuera |
+
+El registro público **siempre** crea un `ASPIRANTE`: el rol no se acepta desde el cuerpo de la
+petición. Las cuentas con permisos se crean por invitación desde el panel, y la contraseña la
+define la persona invitada, nunca quien la invita.
+
+Sin `RESEND_API_KEY` los correos quedan en el log del servidor con su enlace, que alcanza para
+desarrollar sin montar un servidor de correo.
+
+### Roles
+
+`ADMIN` (todo) · `EDITOR` (contenido) · `ESTUDIANTE` (portal interno) · `ASPIRANTE` (su inscripción).
+
+Dos reglas que el código impone: nadie puede cambiar su propio rol ni suspenderse a sí mismo, y
+no se puede dejar al sistema sin ningún administrador activo.
+
+### CRUD de contenido
+
+Siete módulos: novedades, eventos, páginas, galerías, graduados, trayectorias y configuración,
+más la biblioteca de medios. Comparten una clase base (`ContenidoService`) con paginación,
+búsqueda, slug único, publicación y auditoría.
+
+- Todo nace en **borrador** y solo se ve en el sitio público al publicarse.
+- Archivar reemplaza a borrar: el contenido no se pierde y la auditoría sigue apuntando a algo.
+- Las novedades y eventos internos (`visibilidad: INTERNA`) no salen en los listados públicos;
+  el endpoint `/novedades/mias` los agrega para quien no es aspirante.
+- Los eventos validan que la fecha de cierre sea posterior a la de inicio y respetan el cupo.
+- Un archivo de la biblioteca no se puede borrar mientras algún contenido lo use.
+- Toda escritura del panel queda en `RegistroAuditoria` con actor, entidad, cambios e IP.
+
+### Verificación
+
+`bash apps/api/scripts/probar-auth.sh` corre 29 comprobaciones contra la API real: acceso
+público, ingreso, roles, ciclo borrador → publicado → archivado, validación, límite de
+peticiones y cierre de sesión. Las 29 pasan.
