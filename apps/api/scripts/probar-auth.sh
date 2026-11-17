@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Prueba de humo de los flujos de autenticacion, roles y CRUD contra la API local.
+#
+# Requiere la API corriendo (pnpm dev) y el seed cargado (pnpm db:seed).
+# Uso: bash apps/api/scripts/probar-auth.sh
+set -u
+
+API="http://localhost:3001/api/v1"
+DIR="${TMPDIR:-/tmp}/plataforma-pruebas"
+mkdir -p "$DIR"
+ADMIN="$DIR/cookies-admin.txt"
+ASPIRANTE="$DIR/cookies-aspirante.txt"
+rm -f "$ADMIN" "$ASPIRANTE"
+
+fallos=0
+
+codigo() { # metodo url [cookiejar] [body]
+  local metodo="$1" url="$2" jar="${3:-}" body="${4:-}"
+  local args=(-s -o "$DIR/salida.json" -w '%{http_code}' -X "$metodo" "$url")
+  [ -n "$jar" ] && args+=(-b "$jar" -c "$jar")
+  [ -n "$body" ] && args+=(-H 'Content-Type: application/json' -d "$body")
+  curl "${args[@]}"
+}
+
+revisar() { # descripcion esperado obtenido
+  if [ "$2" = "$3" ]; then
+    printf '  ok    %-55s %s\n' "$1" "$3"
+  else
+    printf '  FALLA %-55s esperado %s, obtenido %s\n' "$1" "$2" "$3"
+    cat "$DIR/salida.json" 2>/dev/null | head -c 300; echo
+    fallos=$((fallos + 1))
+  fi
+}
+
+# Lee una propiedad de la ultima respuesta. El JSON entra por stdin para no
+# depender de como traduce Windows las rutas de MSYS.
+leer() {
+  node -e "
+    let s='';
+    process.stdin.on('data', (c) => (s += c)).on('end', () => {
+      const d = JSON.parse(s);
+      const valor = '$1'.split('.').reduce((acc, k) => (acc == null ? acc : acc[k]), d);
+      console.log(valor ?? '');
+    });
+  " < "$DIR/salida.json" 2>/dev/null
+}
+
+echo "== Acceso publico =="
+revisar "GET /health" 200 "$(codigo GET "$API/health")"
+revisar "GET /novedades sin sesion" 200 "$(codigo GET "$API/novedades")"
+revisar "GET /usuarios sin sesion" 401 "$(codigo GET "$API/usuarios")"
+revisar "GET /novedades/admin sin sesion" 401 "$(codigo GET "$API/novedades/admin")"
+
+echo "== Ingreso =="
+revisar "ingreso con clave incorrecta" 401 \
+  "$(codigo POST "$API/auth/ingreso" "" '{"email":"admin@icesi.edu.co","password":"claveIncorrecta"}')"
+revisar "ingreso de administrador" 200 \
+  "$(codigo POST "$API/auth/ingreso" "$ADMIN" '{"email":"admin@icesi.edu.co","password":"AdminDesarrollo2026"}')"
+revisar "GET /auth/yo con sesion" 200 "$(codigo GET "$API/auth/yo" "$ADMIN")"
+revisar "rol del administrador" "ADMIN" "$(leer rol)"
+revisar "cookie de acceso httpOnly" "1" "$(grep -c HttpOnly "$ADMIN" >/dev/null && echo 1 || echo 0)"
+
+echo "== CRUD de contenido =="
+MARCA="$(date +%s)"
+revisar "crear novedad" 201 \
+  "$(codigo POST "$API/novedades" "$ADMIN" "{\"titulo\":\"Prueba de la fase 4 $MARCA\",\"resumen\":\"Contenido placeholder para verificar el CRUD.\"}")"
+ID="$(leer id)"
+SLUG="$(leer slug)"
+revisar "la novedad nace en borrador" 200 "$(codigo GET "$API/novedades/admin/$ID" "$ADMIN")"
+revisar "estado inicial" "BORRADOR" "$(leer estado)"
+revisar "slug derivado del titulo" "prueba-de-la-fase-4-$MARCA" "$SLUG"
+
+revisar "borrador invisible en el sitio publico" 404 \
+  "$(codigo GET "$API/novedades/$SLUG")"
+revisar "publicar la novedad" 200 \
+  "$(codigo PATCH "$API/novedades/$ID/estado" "$ADMIN" '{"estado":"PUBLICADO"}')"
+revisar "ya es visible en el sitio publico" 200 \
+  "$(codigo GET "$API/novedades/$SLUG")"
+revisar "editar la novedad" 200 \
+  "$(codigo PATCH "$API/novedades/$ID" "$ADMIN" '{"resumen":"Resumen corregido desde la prueba."}')"
+revisar "archivar la novedad" 200 \
+  "$(codigo PATCH "$API/novedades/$ID/estado" "$ADMIN" '{"estado":"ARCHIVADO"}')"
+revisar "archivada deja de verse" 404 "$(codigo GET "$API/novedades/$SLUG")"
+
+echo "== Validacion =="
+revisar "titulo demasiado corto" 400 \
+  "$(codigo POST "$API/novedades" "$ADMIN" '{"titulo":"x","resumen":"corto"}')"
+revisar "campo desconocido rechazado" 400 \
+  "$(codigo POST "$API/novedades" "$ADMIN" '{"titulo":"Titulo valido","resumen":"Resumen suficientemente largo","otroCampo":1}')"
+
+echo "== Roles =="
+CORREO="aspirante+$(date +%s)@correo.com"
+revisar "registro de aspirante" 201 \
+  "$(codigo POST "$API/auth/registro" "$ASPIRANTE" "{\"email\":\"$CORREO\",\"password\":\"ClaveDePrueba2026\",\"nombre\":\"Ana\",\"autorizaDatos\":true}")"
+revisar "rol asignado al registrarse" "ASPIRANTE" "$(leer rol)"
+revisar "aspirante no entra a /usuarios" 403 "$(codigo GET "$API/usuarios" "$ASPIRANTE")"
+revisar "aspirante no crea novedades" 403 \
+  "$(codigo POST "$API/novedades" "$ASPIRANTE" '{"titulo":"Intento no autorizado","resumen":"No deberia poder crearse nunca."}')"
+revisar "registro sin autorizar datos" 400 \
+  "$(codigo POST "$API/auth/registro" "" '{"email":"otro@correo.com","password":"ClaveDePrueba2026","nombre":"Luis","autorizaDatos":false}')"
+revisar "correo repetido" 409 \
+  "$(codigo POST "$API/auth/registro" "" "{\"email\":\"$CORREO\",\"password\":\"ClaveDePrueba2026\",\"nombre\":\"Ana\",\"autorizaDatos\":true}")"
+
+echo "== Limite de peticiones =="
+for _ in 1 2 3 4 5 6; do
+  ULTIMO="$(codigo POST "$API/auth/ingreso" "" '{"email":"nadie@correo.com","password":"loQueSea2026"}')"
+done
+revisar "sexto intento de ingreso seguido" 429 "$ULTIMO"
+
+echo "== Sesion =="
+revisar "refrescar sesion" 200 "$(codigo POST "$API/auth/refrescar" "$ADMIN")"
+revisar "cerrar sesion" 200 "$(codigo POST "$API/auth/salir" "$ADMIN")"
+revisar "sesion cerrada no accede" 401 "$(codigo GET "$API/auth/yo" "$ADMIN")"
+revisar "recuperacion no revela si existe" 200 \
+  "$(codigo POST "$API/auth/recuperar" "" '{"email":"nadie@correo.com"}')"
+
+echo
+if [ "$fallos" -eq 0 ]; then
+  echo "Todas las comprobaciones pasaron."
+else
+  echo "$fallos comprobacion(es) fallaron."
+fi
+exit "$fallos"

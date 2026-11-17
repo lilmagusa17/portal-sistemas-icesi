@@ -37,3 +37,7 @@ test-results/
 # cache
 .turbo/
 .eslintcache
+
+# Archivos temporales de la prueba de humo
+apps/api/scripts/cookies-*.txt
+apps/api/scripts/salida.json
