@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsInt,
@@ -10,6 +10,23 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { PaginacionDto } from '../../comun/dto/paginacion.dto';
+
+/**
+ * Filtro del listado publico.
+ *
+ * El `ValidationPipe` global corre con `forbidNonWhitelisted`, asi que una
+ * propiedad que no este declarada en el DTO hace fallar la peticion con 400.
+ * Por eso `destacados` tiene que vivir aqui y no solo como `@Query('destacados')`
+ * en el controlador.
+ */
+export class FiltroGraduadosDto extends PaginacionDto {
+  @ApiPropertyOptional({ description: 'Solo los perfiles marcados como destacados' })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  destacados?: boolean;
+}
 
 export class CrearGraduadoDto {
   @ApiProperty()

@@ -1,18 +1,17 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Rol } from '@prisma/client';
 import type { Request } from 'express';
 import { Publico } from '../../comun/decoradores/publico.decorator';
 import { Roles } from '../../comun/decoradores/roles.decorator';
 import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
-import { PaginacionDto } from '../../comun/dto/paginacion.dto';
 import type { UsuarioAutenticado } from '../../comun/tipos/usuario-autenticado';
 import {
   CambiarEstadoDto,
   FiltroContenidoDto,
   filtrosDeContenido,
 } from '../base/contenido.controller';
-import { ActualizarGraduadoDto, CrearGraduadoDto } from './graduados.dto';
+import { ActualizarGraduadoDto, CrearGraduadoDto, FiltroGraduadosDto } from './graduados.dto';
 import { GraduadosService } from './graduados.service';
 
 @ApiTags('Graduados')
@@ -22,10 +21,9 @@ export class GraduadosController {
 
   @Get()
   @Publico()
-  @ApiQuery({ name: 'destacados', required: false, type: Boolean })
   @ApiOperation({ summary: 'Graduados publicados' })
-  listar(@Query() paginacion: PaginacionDto, @Query('destacados') destacados?: string) {
-    return this.graduados.listarPublicos(paginacion, destacados === 'true');
+  listar(@Query() filtro: FiltroGraduadosDto) {
+    return this.graduados.listarPublicos(filtro, filtro.destacados ?? false);
   }
 
   @Get('admin')
