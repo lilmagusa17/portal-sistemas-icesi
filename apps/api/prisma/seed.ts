@@ -4,9 +4,45 @@
  *
  * Es idempotente: se puede correr varias veces sin duplicar.
  */
-import { PrismaClient } from '@prisma/client';
+import { hash } from '@node-rs/argon2';
+import { EstadoUsuario, PrismaClient, Rol } from '@prisma/client';
 
 const prisma = new PrismaClient();
+
+/**
+ * Administrador inicial. Las credenciales salen del entorno
+ * (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD, definidas en .env.example).
+ * La contrasena se cambia desde el panel en el primer ingreso.
+ */
+async function crearAdministrador(): Promise<void> {
+  const email = (process.env.SEED_ADMIN_EMAIL ?? 'admin@icesi.edu.co').toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD;
+
+  if (!password || password.length < 12) {
+    console.warn('SEED_ADMIN_PASSWORD ausente o muy corta: no se crea el administrador.');
+    return;
+  }
+
+  const existente = await prisma.usuario.findUnique({ where: { email } });
+  if (existente) {
+    console.log(`Administrador ya existe: ${email}`);
+    return;
+  }
+
+  await prisma.usuario.create({
+    data: {
+      email,
+      passwordHash: await hash(password),
+      nombre: 'Administracion',
+      apellido: 'Ingenieria de Sistemas',
+      rol: Rol.ADMIN,
+      estado: EstadoUsuario.ACTIVO,
+      emailVerificadoEn: new Date(),
+    },
+  });
+
+  console.log(`Administrador creado: ${email}`);
+}
 
 const CONFIGURACION = [
   {
@@ -127,6 +163,8 @@ const FORMULARIO_V1 = {
 };
 
 async function main(): Promise<void> {
+  await crearAdministrador();
+
   for (const item of CONFIGURACION) {
     await prisma.configuracion.upsert({
       where: { clave: item.clave },

@@ -1,8 +1,17 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuditoriaModule } from './auditoria/auditoria.module';
+import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './comun/guardias/jwt-auth.guard';
+import { RolesGuard } from './comun/guardias/roles.guard';
 import { validarEntorno } from './config/env.validation';
+import { ContenidoModule } from './contenido/contenido.module';
+import { CorreoModule } from './correo/correo.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { UsuariosModule } from './usuarios/usuarios.module';
 
 @Module({
   imports: [
@@ -11,8 +20,24 @@ import { PrismaModule } from './prisma/prisma.module';
       cache: true,
       validate: validarEntorno,
     }),
+    ThrottlerModule.forRoot([
+      { name: 'corto', ttl: 60_000, limit: 120 },
+      { name: 'largo', ttl: 3_600_000, limit: 1_000 },
+    ]),
     PrismaModule,
+    AuditoriaModule,
+    CorreoModule,
+    AuthModule,
+    UsuariosModule,
+    ContenidoModule,
     HealthModule,
+  ],
+  providers: [
+    // El orden importa: primero el limite de peticiones, luego la sesion y al
+    // final los roles, que necesitan el usuario ya resuelto.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AppModule {}

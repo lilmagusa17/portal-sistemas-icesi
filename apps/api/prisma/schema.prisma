@@ -67,6 +67,12 @@ enum TipoTrayectoria {
   PROFUNDIZACION
 }
 
+enum TipoToken {
+  VERIFICACION_EMAIL
+  RECUPERACION_PASSWORD
+  INVITACION
+}
+
 // -------------------------------------------------------------------- usuarios
 
 model Usuario {
@@ -94,8 +100,43 @@ model Usuario {
   inscripciones    Inscripcion[]
   registrosEventos RegistroEvento[]
   auditoria        RegistroAuditoria[]
+  tokens           TokenUsuario[]
+  sesiones         SesionRefresco[]
 
   @@index([rol, estado])
+}
+
+/// Token de un solo uso: verificacion de correo, recuperacion de contrasena o invitacion.
+/// Solo se guarda el hash; el valor en claro viaja por correo y no se persiste.
+model TokenUsuario {
+  id        String    @id @default(cuid())
+  usuarioId String
+  tipo      TipoToken
+  tokenHash String    @unique
+  expiraEn  DateTime
+  usadoEn   DateTime?
+  creadoEn  DateTime  @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, tipo])
+  @@index([expiraEn])
+}
+
+/// Sesion de refresco. Permite cerrar sesion en un dispositivo y rotar tokens.
+model SesionRefresco {
+  id            String    @id @default(cuid())
+  usuarioId     String
+  tokenHash     String    @unique
+  expiraEn      DateTime
+  revocadoEn    DateTime?
+  agenteUsuario String?
+  ip            String?
+  creadoEn      DateTime  @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, revocadoEn])
 }
 
 // ---------------------------------------------------------------------- medios

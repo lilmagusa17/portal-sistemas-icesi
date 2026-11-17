@@ -1,14 +1,32 @@
 import { z } from 'zod';
 
+const secreto = z
+  .string()
+  .min(32, 'debe tener al menos 32 caracteres para ser un secreto razonable');
+
 export const esquemaEntorno = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatoria'),
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
-  JWT_ACCESS_SECRET: z.string().min(16).optional(),
-  JWT_REFRESH_SECRET: z.string().min(16).optional(),
+
+  // Autenticacion
+  JWT_ACCESS_SECRET: secreto,
+  JWT_REFRESH_SECRET: secreto,
   JWT_ACCESS_TTL: z.string().default('15m'),
-  JWT_REFRESH_TTL: z.string().default('7d'),
+  JWT_REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(7),
+  COOKIE_SEGURA: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((valor) => valor === 'true'),
+
+  // Correo (sin clave, los mensajes quedan en el log del servidor)
+  RESEND_API_KEY: z.string().optional(),
+  CORREO_REMITENTE: z.string().default('Ingenieria de Sistemas <no-responder@icesi.edu.co>'),
+
+  // Usuario administrador que crea el seed
+  SEED_ADMIN_EMAIL: z.string().email().default('admin@icesi.edu.co'),
+  SEED_ADMIN_PASSWORD: z.string().min(12).default('CambiaEstaClave2026'),
 });
 
 export type Entorno = z.infer<typeof esquemaEntorno>;

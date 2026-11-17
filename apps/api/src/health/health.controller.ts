@@ -1,9 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Publico } from '../comun/decoradores/publico.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { RespuestaSaludDto } from './health.dto';
 
 @ApiTags('Salud')
+@Publico()
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
