@@ -62,3 +62,19 @@ pnpm dev            # web en :3000, api en :3001
 | `pnpm db:migrate` | Migraciones de Prisma |
 | `pnpm db:seed` | Datos de ejemplo |
 | `pnpm db:studio` | Prisma Studio |
+| `pnpm --filter @plataforma/ui contraste` | Verifica el contraste WCAG de la paleta |
+
+## Sistema visual
+
+Los tokens salen del Manual de identidad Icesi 2026-2 y viven en
+`packages/ui/estilos/tokens.css`. La página interna `/design-system` muestra paleta,
+escala tipográfica, componentes e iconos.
+
+Reglas que el código hace cumplir:
+
+- El amarillo y el verde solo se usan como fondo con texto negro; nunca como color de texto.
+- El morado se permite en titulares (texto grande), no en cuerpo de texto.
+- Los iconos son de trazo, con esquinas angulares y terminaciones rectas.
+- El texto se alinea a la izquierda y la tipografía es Plus Jakarta Sans.
+
+`pnpm --filter @plataforma/ui contraste` verifica estas combinaciones y corre en CI.

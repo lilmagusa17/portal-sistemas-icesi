@@ -36,5 +36,38 @@ Decisiones del modelo que conviene recordar:
 - `RegistroAuditoria` queda creado desde el inicio para que las acciones del panel admin
   tengan dónde registrarse en la Fase 7.
 
-**Pendiente de fases siguientes:** tokens del sistema visual Icesi y componentes
-(Fase 3), autenticación y CRUD (Fase 4).
+**Pendiente de fases siguientes:** autenticación y CRUD (Fase 4).
+
+## Fase 3 — Design system Icesi
+
+**Objetivo:** que cualquier pantalla se arme sin escribir CSS a mano y sin salirse de la marca.
+
+Paquete nuevo: `packages/ui`.
+
+| Pieza | Decisión |
+|---|---|
+| Tokens | `estilos/tokens.css` con la paleta del manual (principal y complementaria), roles semánticos, escala tipográfica, radios y sombras, expuestos como `@theme` de Tailwind v4 |
+| Tipografía | Plus Jakarta Sans vía `next/font/google`: se descarga en build y se sirve desde nuestro dominio, sin petición a Google en runtime |
+| Componentes | `Boton`, `Tarjeta`, `Insignia`, `Campo`, `AreaTexto`, `Alerta`, `Contenedor`, `Seccion`, `EncabezadoSeccion`, `BloqueDestacado` |
+| Iconos | 18 iconos propios en SVG, trazo 1.75, esquinas angulares (`miter`) y terminaciones rectas (`butt`), color por `currentColor` |
+| Verificación | `scripts/verificar-contraste.mjs` evalúa 13 combinaciones permitidas y 4 prohibidas; corre en CI |
+| Referencia | Página interna `/design-system`, marcada `noindex` |
+
+**Lo que el contraste obligó a decidir** (medido, no estimado):
+
+| Par | Razón | Consecuencia |
+|---|---|---|
+| Azul sobre blanco | 5.49:1 | Sirve para texto de cuerpo y enlaces |
+| Morado sobre blanco | 4.37:1 | Solo titulares; no pasa AA para texto normal |
+| Verde sobre blanco | 2.46:1 | Prohibido como texto: solo fondo |
+| Amarillo sobre blanco | 1.28:1 | Prohibido como texto: solo fondo con texto negro |
+| Gris 2 sobre blanco | 1.56:1 | Decorativo: separadores, no bordes funcionales |
+
+Por eso el texto secundario es negro al 66 % de opacidad (7.23:1) y no gris de la paleta:
+el Gris 1 se queda en 3.50:1, suficiente para bordes y controles pero no para leer.
+
+**Acento del programa:** morado `#865cf0` sobre la base azul. Pendiente de confirmar con
+Comunicaciones; cambiarlo es editar un token.
+
+**Pendiente antes de producción:** confirmar la licencia comercial de Plus Jakarta Sans,
+como advierte el manual.
