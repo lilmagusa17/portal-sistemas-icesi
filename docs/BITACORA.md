@@ -123,9 +123,12 @@ búsqueda, slug único, publicación y auditoría.
 
 ### Verificación
 
-`bash apps/api/scripts/probar-auth.sh` corre 29 comprobaciones contra la API real: acceso
+`bash apps/api/scripts/probar-auth.sh` corre 34 comprobaciones contra la API real: acceso
 público, ingreso, roles, ciclo borrador → publicado → archivado, validación, límite de
-peticiones y cierre de sesión. Las 29 pasan.
+peticiones y cierre de sesión. Todas pasan.
+
+(Las dos últimas comprobaciones —los filtros públicos de graduados y trayectorias— se agregaron
+en la Fase 5, al descubrir que esos parámetros respondían 400.)
 
 ## Fase 5 — Sitio público
 

@@ -6,11 +6,12 @@
 set -u
 
 API="http://localhost:3001/api/v1"
-DIR="${TMPDIR:-/tmp}/plataforma-pruebas"
-mkdir -p "$DIR"
+# Carpeta propia por corrida: dos ejecuciones a la vez sobre el mismo tarro de
+# cookies se pisan entre si y el resultado deja de significar algo.
+DIR="$(mktemp -d)"
+trap 'rm -rf "$DIR"' EXIT
 ADMIN="$DIR/cookies-admin.txt"
 ASPIRANTE="$DIR/cookies-aspirante.txt"
-rm -f "$ADMIN" "$ASPIRANTE"
 
 fallos=0
 
@@ -50,6 +51,11 @@ revisar "GET /health" 200 "$(codigo GET "$API/health")"
 revisar "GET /novedades sin sesion" 200 "$(codigo GET "$API/novedades")"
 revisar "GET /usuarios sin sesion" 401 "$(codigo GET "$API/usuarios")"
 revisar "GET /novedades/admin sin sesion" 401 "$(codigo GET "$API/novedades/admin")"
+
+# Los filtros de los listados publicos tienen que estar declarados en un DTO:
+# con forbidNonWhitelisted activo, un parametro suelto termina en 400.
+revisar "filtro destacados de graduados" 200 "$(codigo GET "$API/graduados?destacados=true")"
+revisar "filtro tipo de trayectorias" 200   "$(codigo GET "$API/trayectorias?tipo=RUTA_CERTIFICABLE")"
 
 echo "== Ingreso =="
 revisar "ingreso con clave incorrecta" 401 \
