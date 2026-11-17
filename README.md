@@ -104,3 +104,25 @@ Prueba de humo de los flujos (requiere la API corriendo y el seed cargado):
 ```bash
 bash apps/api/scripts/probar-auth.sh
 ```
+
+## Sitio público
+
+| Ruta | Qué muestra |
+|---|---|
+| `/` | Portada: cifras del programa, trayectorias, próximos eventos, novedades, galería y graduados |
+| `/programa` | Ficha técnica, cuerpo editable y trayectorias agrupadas por tipo |
+| `/novedades` · `/novedades/[slug]` | Listado paginado y detalle |
+| `/eventos` · `/eventos/[slug]` | Agenda de próximos y pasados, y detalle con datos y cupo |
+| `/galeria` · `/galeria/[slug]` | Álbumes y sus fotos o videos |
+| `/graduados` | Perfiles de egresados, destacados primero |
+| `/contacto` | Datos de contacto del programa |
+
+Todo se renderiza en el servidor y lee de la API pública. Los textos e imágenes son provisionales:
+las fotos son SVG generados en `apps/web/public/placeholders` y se reemplazan en la Fase 11.
+
+El cuerpo de `/programa`, el de cada novedad y el de cada evento son bloques JSON
+(`parrafo`, `titulo`, `lista`, `cita`, `destacado`, `cifras`) validados con Zod al renderizar;
+el esquema está en `packages/types/src/bloques.ts`.
+
+Si la API no responde, los listados se dibujan vacíos y el sitio sigue en pie; un detalle sin
+caché responde 500 en lugar de un 404 falso, para no sacar del índice páginas que sí existen.

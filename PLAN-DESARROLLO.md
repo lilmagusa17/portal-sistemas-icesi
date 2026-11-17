@@ -262,7 +262,7 @@ Reemplazo de *placeholders* por los textos, fotos y videos que entregue el progr
 | Riesgo | Mitigación |
 |---|---|
 | Comunicaciones objeta el uso de la marca o el acento morado | Todo el color vive en tokens; un cambio de identidad son tres variables. Validar la paleta del programa antes de la Fase 11 |
-| Licencia comercial de Plus Jakarta Sans | El manual advierte verificarla. Confirmar antes del despliegue; la fuente se autoaloja, así que el cambio es local |
+| ~~Licencia comercial de Plus Jakarta Sans~~ | Cerrado: SIL Open Font License 1.1, permite uso comercial y autoalojamiento |
 | Fotos y videos no llegan a tiempo | *Placeholders* desde la Fase 5; la Fase 11 es independiente del desarrollo |
 | Datos personales de aspirantes (Ley 1581 de 2012) | Casilla de autorización de tratamiento de datos en el cuestionario, enlace a la política de la Universidad, cifrado en tránsito y en reposo, acceso a la tabla de inscripciones restringido a `ADMIN` |
 | El alcance del "portal de estudiantes" crece | Queda escrito como v1 de novedades. Cualquier función académica es un proyecto aparte que requiere integración institucional |

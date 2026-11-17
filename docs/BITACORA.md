@@ -69,8 +69,9 @@ el Gris 1 se queda en 3.50:1, suficiente para bordes y controles pero no para le
 **Acento del programa:** morado `#865cf0` sobre la base azul. Pendiente de confirmar con
 Comunicaciones; cambiarlo es editar un token.
 
-**Pendiente antes de producción:** confirmar la licencia comercial de Plus Jakarta Sans,
-como advierte el manual.
+**Licencia de la tipografía:** resuelta. Plus Jakarta Sans está bajo SIL Open Font License 1.1,
+que permite uso comercial y alojamiento propio; `next/font/google` la descarga en build y la sirve
+desde nuestro dominio, así que no queda dependencia de Google en producción.
 
 ## Fase 4 — Autenticación, roles y CRUD de contenido
 
@@ -125,3 +126,44 @@ búsqueda, slug único, publicación y auditoría.
 `bash apps/api/scripts/probar-auth.sh` corre 29 comprobaciones contra la API real: acceso
 público, ingreso, roles, ciclo borrador → publicado → archivado, validación, límite de
 peticiones y cierre de sesión. Las 29 pasan.
+
+## Fase 5 — Sitio público
+
+**Objetivo:** que el sitio se pueda mostrar completo, con contenido provisional, sin pasar por el
+panel todavía.
+
+Páginas: inicio, programa, novedades (listado y detalle), eventos (agenda y detalle), galería
+(listado y detalle), graduados y contacto, más 404, pantalla de error, `sitemap.xml` y `robots.txt`.
+
+| Decisión | Por qué |
+|---|---|
+| Todo se renderiza en el servidor; el único componente de cliente es la cabecera | Solo el menú móvil y marcar la sección actual necesitan JavaScript. El resto llega como HTML |
+| Listados con revalidación de 60 s y etiquetas de caché por sección | El panel (Fase 7) podrá invalidar `novedades` o `eventos` al publicar, sin esperar a que venza el tiempo |
+| Un listado que falla devuelve vacío; un detalle que falla lanza | Si un detalle respondiera 404 cuando la API está caída, los buscadores sacarían del índice páginas que sí existen. Que no cargue la agenda, en cambio, no justifica tumbar la página |
+| `ajustes()` y el cuerpo editable de `/programa` nunca lanzan | Los pide el marco del sitio en cada página: si lanzaran, una caída de la API dejaría el sitio entero en la pantalla de error |
+| Los bloques de contenido se validan con Zod al renderizar | `Pagina.bloques` y `Novedad.cuerpo` son `Json` libre; un bloque corrupto se descarta solo y el resto del artículo se muestra |
+| Las imágenes provisionales son SVG servidos con `unoptimized` | Habilitar `dangerouslyAllowSVG` para optimizarlos abriría la puerta a SVG subidos por terceros en la Fase 9 |
+| Sin visor emergente en la galería | Una retícula de figuras con su descripción funciona sin JavaScript y se recorre con lector de pantalla |
+| Sin formulario de contacto | Mientras no exista el cuestionario de inscripción (Fase 6), un formulario más serviría para recibir spam; el correo del programa ya es un canal que alguien revisa |
+
+**Marca tipográfica provisional:** la cabecera usa un *lockup* de texto (`Icesi` + nombre del
+programa). El logotipo oficial entra con el material de la Fase 11.
+
+**Un fallo de la Fase 4 que apareció al consumir la API:** `GET /graduados?destacados=true` y
+`GET /trayectorias?tipo=…` respondían **400**. El `ValidationPipe` global corre con
+`forbidNonWhitelisted`, así que un parámetro declarado solo como `@Query('destacados')` en el
+controlador —y no como propiedad de un DTO— se rechaza como propiedad desconocida. Se corrigió
+con `FiltroGraduadosDto` y `FiltroTrayectoriasDto`. La prueba de humo de la Fase 4 no lo detectó
+porque no ejercía esos dos filtros.
+
+### Verificación
+
+- Las 12 rutas públicas responden 200; las inexistentes, 404.
+- Una página por ruta con un solo `h1`, sin saltos de nivel de encabezado y sin imágenes sin `alt`.
+- Con la API apagada: los listados responden 200 con su estado vacío y el marco completo; los
+  detalles sin caché responden 500, no un 404 falso.
+- `sitemap.xml` publica 16 direcciones, incluidas las de contenido.
+- Revisado en escritorio y en 375 px de ancho.
+
+**Pendiente de fases siguientes:** registro a eventos y cuestionario de inscripción (Fase 6),
+panel de administración (Fase 7), subida real de medios (Fase 9).
