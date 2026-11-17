@@ -1,19 +1,5 @@
 @import 'tailwindcss';
+@import '@plataforma/ui/estilos/tokens.css';
 
-/* Los tokens del sistema visual Icesi se definen en la Fase 3 (packages/ui). */
-:root {
-  --color-fondo: #ffffff;
-  --color-texto: #000000;
-}
-
-@layer base {
-  html {
-    -webkit-text-size-adjust: 100%;
-  }
-
-  body {
-    background-color: var(--color-fondo);
-    color: var(--color-texto);
-    text-align: left;
-  }
-}
+/* Tailwind v4 solo escanea este paquete; hay que declararle el design system. */
+@source '../../../packages/ui/src';

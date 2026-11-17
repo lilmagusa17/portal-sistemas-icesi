@@ -1,5 +1,22 @@
 import type { Metadata } from 'next';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+
+/**
+ * Tipografia principal del manual de marca Icesi.
+ *
+ * next/font descarga la fuente en tiempo de build y la sirve desde nuestro
+ * propio dominio: no hay peticion a Google en tiempo de ejecucion.
+ *
+ * Pendiente antes de produccion: confirmar la licencia de uso comercial,
+ * como advierte el manual (pagina 33).
+ */
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  display: 'swap',
+  weight: ['200', '300', '400', '500', '600', '700', '800'],
+  variable: '--fuente-plus-jakarta',
+});
 
 export const metadata: Metadata = {
   title: {
@@ -12,7 +29,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" className={plusJakarta.variable}>
       <body className="antialiased">{children}</body>
     </html>
   );

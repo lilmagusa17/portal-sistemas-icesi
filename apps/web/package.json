@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@plataforma/types": "workspace:*",
+    "@plataforma/ui": "workspace:*",
     "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0"
