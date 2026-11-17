@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="presentation">
+  <defs><clipPath id="recorte"><rect width="1200" height="675"/></clipPath></defs>
+  <rect width="1200" height="675" fill="#000000"/>
+  <g clip-path="url(#recorte)"><circle cx="600" cy="297" r="229.50000000000003" fill="#5454e9" opacity="0.9"/><rect x="216" y="418.5" width="768" height="256.5" fill="#865cf0" opacity="0.85"/><rect x="120" y="67.5" width="168.00000000000003" height="168.00000000000003" fill="#e4eb60"/></g>
+</svg>

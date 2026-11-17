@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="presentation">
+  <defs><clipPath id="recorte"><rect width="1200" height="900"/></clipPath></defs>
+  <rect width="1200" height="900" fill="#5454e9"/>
+  <g clip-path="url(#recorte)"><polygon points="-75,900 75,468 225,900" fill="#ffffff" opacity="0.45"/><polygon points="125,900 275,306.0000000000001 425,900" fill="#e4eb60" opacity="0.65"/><polygon points="325,900 475,143.9999999999999 625,900" fill="#865cf0" opacity="0.85"/><polygon points="525,900 675,468 825,900" fill="#ffffff" opacity="0.45"/><polygon points="725,900 875,306.0000000000001 1025,900" fill="#e4eb60" opacity="0.65"/><polygon points="925,900 1075,143.9999999999999 1225,900" fill="#865cf0" opacity="0.85"/></g>
+</svg>
