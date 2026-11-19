@@ -132,6 +132,22 @@ revisar "invitado con autorizacion" 201   "$(codigo POST "$API/eventos/$EVENTO/r
 revisar "invitado repetido en el evento" 409   "$(codigo POST "$API/eventos/$EVENTO/registros" "" "{\"nombre\":\"Invitado\",\"email\":\"invitado+$MARCA@correo.com\",\"autorizaDatos\":true}")"
 revisar "registro con sesion de aspirante" 201   "$(codigo POST "$API/eventos/$EVENTO/registros" "$ASPIRANTE" '{}')"
 
+echo "== Cuestionario del panel =="
+# El esquema repite el del seed: publicar una version nueva deja vigente el mismo
+# cuestionario, asi que el script se puede correr dos veces seguidas.
+ESQUEMA="{\"pasos\":[{\"id\":\"datos-personales\",\"titulo\":\"Tus datos\",\"campos\":[{\"id\":\"nombre\",\"etiqueta\":\"Nombres\",\"tipo\":\"texto\",\"obligatorio\":true},{\"id\":\"apellido\",\"etiqueta\":\"Apellidos\",\"tipo\":\"texto\",\"obligatorio\":true},{\"id\":\"email\",\"etiqueta\":\"Correo electrónico\",\"tipo\":\"email\",\"obligatorio\":true},{\"id\":\"telefono\",\"etiqueta\":\"Teléfono\",\"tipo\":\"telefono\",\"obligatorio\":true},{\"id\":\"ciudad\",\"etiqueta\":\"Ciudad\",\"tipo\":\"texto\",\"obligatorio\":true}]},{\"id\":\"formacion\",\"titulo\":\"Tu formación\",\"campos\":[{\"id\":\"colegio\",\"etiqueta\":\"Colegio\",\"tipo\":\"texto\",\"obligatorio\":true},{\"id\":\"anioGrado\",\"etiqueta\":\"Año de grado\",\"tipo\":\"numero\",\"obligatorio\":true},{\"id\":\"interes\",\"etiqueta\":\"Qué te interesa del programa\",\"tipo\":\"seleccion\",\"obligatorio\":true,\"opciones\":[\"Desarrollo de software\",\"Inteligencia artificial\",\"Ciencia de datos\",\"Ciberseguridad\",\"Todavía no lo sé\"]}]},{\"id\":\"autorizacion\",\"titulo\":\"Autorización\",\"campos\":[{\"id\":\"autorizaDatos\",\"etiqueta\":\"Autorizo el tratamiento de mis datos personales conforme a la política de la Universidad Icesi (Ley 1581 de 2012).\",\"tipo\":\"casilla\",\"obligatorio\":true}]}]}"
+
+revisar "formulario para editar sin sesion" 401 "$(codigo GET "$API/inscripciones/admin/formulario")"
+revisar "formulario para editar como aspirante" 403 "$(codigo GET "$API/inscripciones/admin/formulario" "$ASPIRANTE")"
+revisar "formulario para editar como admin" 200 "$(codigo GET "$API/inscripciones/admin/formulario" "$ADMIN")"
+revisar "publicar cuestionario sin sesion" 401   "$(codigo POST "$API/inscripciones/formulario" "" "{\"titulo\":\"Intento\",\"esquema\":$ESQUEMA}")"
+revisar "publicar cuestionario como aspirante" 403   "$(codigo POST "$API/inscripciones/formulario" "$ASPIRANTE" "{\"titulo\":\"Intento\",\"esquema\":$ESQUEMA}")"
+revisar "publicar esquema sin pasos" 400   "$(codigo POST "$API/inscripciones/formulario" "$ADMIN" '{"titulo":"Cuestionario de inscripcion","esquema":{"pasos":[]}}')"
+revisar "publicar seleccion sin opciones" 400   "$(codigo POST "$API/inscripciones/formulario" "$ADMIN" '{"titulo":"Cuestionario de inscripcion","esquema":{"pasos":[{"id":"p1","titulo":"Paso","campos":[{"id":"c1","etiqueta":"Elige","tipo":"seleccion"}]}]}}')"
+revisar "publicar ids repetidos" 400   "$(codigo POST "$API/inscripciones/formulario" "$ADMIN" '{"titulo":"Cuestionario de inscripcion","esquema":{"pasos":[{"id":"p1","titulo":"Paso","campos":[{"id":"c1","etiqueta":"Uno","tipo":"texto"},{"id":"c1","etiqueta":"Otro","tipo":"texto"}]}]}}')"
+revisar "publicar cuestionario como admin" 201   "$(codigo POST "$API/inscripciones/formulario" "$ADMIN" "{\"titulo\":\"Cuestionario de inscripcion\",\"descripcion\":\"Publicado por la prueba de humo.\",\"esquema\":$ESQUEMA}")"
+revisar "el formulario publico sigue sirviendo" 200 "$(codigo GET "$API/inscripciones/formulario")"
+
 echo "== Limite de peticiones =="
 for _ in 1 2 3 4 5 6; do
   ULTIMO="$(codigo POST "$API/auth/ingreso" "" '{"email":"nadie@correo.com","password":"loQueSea2026"}')"

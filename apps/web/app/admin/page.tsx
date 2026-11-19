@@ -244,7 +244,8 @@ export default async function PaginaTablero() {
                     {franjaEvento(evento.inicioEn, evento.finEn)}
                   </p>
                   <p className="text-micro text-texto-tenue">
-                    {evento._count?.registros ?? 0} registrados
+                    {evento._count?.registros ?? 0}
+                    {(evento._count?.registros ?? 0) === 1 ? ' registrado' : ' registrados'}
                     {evento.cupo ? ` de ${evento.cupo}` : ''}
                   </p>
                 </li>

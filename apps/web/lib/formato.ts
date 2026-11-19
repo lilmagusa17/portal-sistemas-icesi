@@ -120,6 +120,18 @@ export function paraEntradaFechaHora(valor: string | Date | null | undefined): s
 }
 
 /**
+ * `AAAA-MM-DD HH:mm` en hora de Cali, para exportaciones.
+ *
+ * Excel no reconoce como fecha un instante ISO con `T` y `Z`: lo deja como
+ * texto y no se puede ordenar ni filtrar por rango. Este formato si lo
+ * reconoce, y la hora que muestra es la de aqui, no UTC.
+ */
+export function fechaHoraPlana(valor: string | Date | null | undefined): string {
+  const fecha = aFecha(valor);
+  return fecha ? formatoEntrada.format(fecha) : '';
+}
+
+/**
  * Convierte lo que escribe un `<input type="datetime-local">` en un instante.
  *
  * El control entrega una hora sin zona (`2027-02-18T15:00`). Si se pasara tal

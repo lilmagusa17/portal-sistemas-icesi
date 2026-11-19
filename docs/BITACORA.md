@@ -226,3 +226,79 @@ de admisiones para revisar inscripciones, que es Fase 7.
 - Borrador: lo escrito sobrevive a recargar la página; se restaura por versión del cuestionario.
 - Las cinco páginas nuevas tienen un solo `h1`, sin saltos de nivel, y a 375 px no hay
   desbordamiento horizontal.
+
+## Fase 7 — Panel administrativo
+
+**Objetivo:** que el programa pueda cambiar cualquier contenido del sitio sin tocar código. Es la
+fase que vuelve la plataforma administrable: hasta aquí el contenido entraba por el *seed* y las
+inscripciones solo se podían mirar con `curl`.
+
+### Qué quedó
+
+| Pantalla | Ruta | Quién entra |
+|---|---|---|
+| Tablero con lo que espera decisión | `/admin` | Admin y editor |
+| Novedades, páginas, graduados, trayectorias | `/admin/<sección>` + `nueva` + `[id]` | Admin y editor |
+| Eventos y sus registros | `/admin/eventos` + `nuevo` + `[id]` | Admin y editor |
+| Galerías y sus imágenes | `/admin/galerias` + `nueva` + `[id]` | Admin y editor |
+| Biblioteca de medios | `/admin/medios` | Admin y editor |
+| Bandeja de inscripciones y revisión | `/admin/inscripciones` + `[id]` | Solo admin |
+| Exportación a CSV | `/admin/inscripciones/csv` | Solo admin |
+| Editor del cuestionario y convocatoria | `/admin/cuestionario` | Solo admin |
+| Personas e invitaciones | `/admin/usuarios` | Solo admin |
+| Ajustes del sitio | `/admin/ajustes` | Solo admin |
+| Mi perfil y cambio de contraseña | `/admin/perfil` | Admin y editor |
+
+En la API: `GET /inscripciones/admin/formulario` y `POST /inscripciones/formulario` para editar y
+publicar el cuestionario, `GET /trayectorias/admin/:id`, conteo de imágenes en el listado
+administrativo de galerías y los enlaces externos de eventos y graduados ahora se pueden borrar
+(antes `@IsUrl()` rechazaba la cadena vacía). En la web: `middleware.ts`, `lib/panel.ts`,
+`acciones/panel.ts` y `packages/types/src/panel.ts`.
+
+| Decisión | Por qué |
+|---|---|
+| El editor de contenido no es TipTap, como decía el plan, sino un editor de bloques sobre el esquema propio | El modelo de la Fase 2 guarda bloques validados con Zod (`parrafo`, `titulo`, `lista`, `cita`, `cifras`, `imagen`), no HTML. Con TipTap habría que guardar HTML libre y sanearlo en el servidor: más dependencias y un vector de XSS, a cambio de negritas |
+| La autorización va en dos capas: cookie en el borde, rol en el servidor | El *middleware* corre en el borde, sin base ni secreto de los tokens: solo puede ver si hay cookie. Quien decide es cada pantalla con `exigirPanel`, contra la API. Lo que gana la capa de arriba es no renderizar una pantalla entera para redirigir a quien nunca estuvo autenticado |
+| La ruta del CSV revisa el permiso otra vez y devuelve 403, no una redirección | Una ruta de la web es pública hasta que alguien la cierra, y esa devuelve datos personales. Redirigir un archivo tampoco sirve: quien lo descarga recibiría un HTML con nombre de `.csv` |
+| Publicar el cuestionario crea una versión nueva y desactiva la anterior; nunca se edita la vigente | Las inscripciones ya enviadas guardan el número de versión. Si se editaran las preguntas en el sitio, las respuestas guardadas quedarían colgando de preguntas que ya no existen |
+| El esquema del cuestionario se valida con el mismo Zod del envío, y se rechazan ids repetidos | Dos campos con el mismo id se sobreescriben al guardar la respuesta. Es más barato no dejar publicarlo que descubrirlo con una inscripción perdida |
+| El formulario para editar se devuelve sin validar; el de envío sí se valida | Si un esquema quedó mal definido hay que poder abrirlo y corregirlo. Un panel que no abre lo que está roto obliga a arreglar la base a mano |
+| El borrado es lógico: `ARCHIVADO`, con acción de recuperar | Nadie archiva un comunicado a propósito para perderlo. El estado archivado ya existía en el modelo y el sitio público no lo sirve |
+| Las fechas de eventos viajan con el desfase fijo `-05:00` | Un `datetime-local` entrega hora sin zona. Interpretada en el servidor —en producción, UTC— el evento se publicaría cinco horas corrido. Colombia no tiene horario de verano, así que el desfase es una constante y no hace falta una librería de zonas |
+| El CSV usa `;`, BOM y lleva el estado y la fecha ya legibles | Lo abre admisiones en Excel en español: con coma todo cae en una columna, sin BOM se rompen las tildes, y `NUEVA` o `2026-11-16T22:00:10.203Z` no le dicen nada a quien lo lee ni Excel los ordena como fecha |
+| Las escrituras del panel invalidan la etiqueta de caché de lo que cambió, y donde no hay etiqueta se refresca `/admin` | El sitio público sirve listados cacheados; publicar sin invalidar dejaría la portada vieja. Y al revés: el navegador conserva el árbol que ya pintó, así que sin invalidar nada el mensaje decía "publicada la versión 2" al lado de un encabezado que mostraba la 1 |
+| Las acciones del panel no revisan permisos: los revisa la API | Una acción de servidor es una ruta pública más. Confiar en que la pantalla ya filtró sería confiar en el cliente |
+| La navegación esconde las secciones que un editor no puede usar, pero eso no es la protección | Esconder un enlace no cierra nada —la API rechaza igual—; evita ofrecer puertas cerradas |
+| Nadie edita su propia cuenta desde Personas | La API lo rechaza (nadie se cambia el rol ni se suspende solo) y es más claro decirlo que ofrecer un control que siempre falla |
+| Quien invita no define la contraseña | La cuenta se crea en estado invitado y la persona la activa con su propio enlace. Por eso ese formulario no tiene campo de contraseña |
+| Cambiar el rol o el estado se confirma con un botón, no al soltar el `select` | Cambiar el rol revoca las sesiones de esa persona. Un cambio accidental con el teclado sobre una lista desplegable no debería bastar para sacar a nadie del panel |
+| El panel lleva `robots: noindex` y ninguna pantalla se cachea | Es una zona con datos personales detrás de sesión; nada de eso debe quedar en un índice ni en un caché intermedio |
+
+**Qué no quedó, a propósito:** subida de archivos con recorte (la biblioteca registra archivos ya
+alojados; la subida firmada es Fase 9), previsualización del borrador en el sitio con token (se
+resuelve mirando el detalle en el panel), reordenar imágenes de galería arrastrando (va por número
+de orden), cancelar un registro a un evento y la pantalla de recuperación de contraseña, que sigue
+pendiente desde la Fase 6.
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (4 proyectos) y `pnpm build` en verde. Las 27
+  rutas de `/admin` salen como dinámicas en el reporte del build.
+- `bash apps/api/scripts/probar-auth.sh`: 59 comprobaciones contra la API real, todas pasan. Las 10
+  nuevas cubren el formulario para editar y la publicación del cuestionario por rol (401, 403, 200,
+  201), tres esquemas que deben rechazarse (sin pasos, selección sin opciones e ids repetidos) y que
+  el formulario público siga sirviendo después de publicar. El esquema que publica el script es el
+  mismo del *seed*, así que se puede correr dos veces sin cambiar las preguntas vigentes; entre
+  corrida y corrida hay que esperar un minuto, porque la prueba del límite de tasa gasta la ventana
+  de `/auth/ingreso`.
+- Recorrido en el navegador con la cuenta de administrador: tablero con sus cifras, listado de
+  novedades filtrado por estado, publicar desde el listado (el borrador desaparece del filtro y la
+  novedad aparece de primera en `/novedades`), editar y guardar una novedad, revisar una inscripción
+  (el estado cambia en la pantalla y la inscripción conserva la versión 1 del cuestionario),
+  publicar el cuestionario (la versión vigente pasa a la siguiente sin recargar) y las pantallas de
+  biblioteca, personas, ajustes y perfil.
+- Descarga del CSV con la sesión del panel: `text/csv; charset=utf-8`, `Cache-Control: no-store`,
+  nombre con fecha, separador `;`, estado `Recibida` y fecha `2026-11-16 22:00`.
+- `/admin` sin sesión redirige a `/ingreso?siguiente=/admin`, y al entrar lleva de vuelta al panel.
+- A 375 px la bandeja de inscripciones no desborda en horizontal (`scrollWidth` = 375) y tiene un
+  solo `h1`.

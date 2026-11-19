@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { instanteDesdeEntrada } from '../lib/formato';
 import { llamarApi } from '../lib/sesion';
@@ -21,6 +21,11 @@ import type { EstadoPanel } from './estados';
  * - **Un campo opcional vacio se manda como cadena vacia, no se omite.** Omitir
  *   significa "no lo toques" en los DTO de la API; mandarlo vacio es lo que
  *   permite borrar un dato que ya estaba guardado.
+ * - **Se refresca la pantalla del panel.** Nada de lo que lee el panel se
+ *   cachea, pero el enrutador del navegador conserva el arbol que ya pinto: sin
+ *   invalidar nada, el mensaje diria "publicada la version 2" al lado de un
+ *   encabezado que sigue mostrando la 1. Donde ya hay `revalidateTag` eso basta;
+ *   donde el cambio no toca el sitio publico se usa `refrescarPanel`.
  *
  * Los permisos no se revisan aqui: los revisa la API con el rol de la sesion.
  * Una accion de servidor es una ruta publica mas, asi que confiar en que la
@@ -71,6 +76,17 @@ function fallo(respuesta: Respuesta, respaldo: string): EstadoPanel {
 }
 
 const GUARDADO: EstadoPanel = { errores: [], listo: 'Cambios guardados.' };
+
+/**
+ * Obliga a volver a pintar las pantallas del panel.
+ *
+ * Se invalida `/admin` entero y no una ruta suelta porque el dato que cambio
+ * casi siempre se ve en dos sitios: el detalle donde se guardo y el listado o
+ * el tablero. No cuesta nada, porque ninguna pantalla del panel esta cacheada.
+ */
+function refrescarPanel(): void {
+  revalidatePath('/admin', 'layout');
+}
 
 /* ------------------------------------------------------------------ *
  * Novedades
@@ -379,6 +395,8 @@ export async function guardarInscripcion(
 
   if (!respuesta.ok) return fallo(respuesta, 'No pudimos actualizar la inscripción');
 
+  refrescarPanel();
+
   return { errores: [], listo: 'Inscripción actualizada.' };
 }
 
@@ -409,6 +427,8 @@ export async function publicarCuestionario(
   });
 
   if (!respuesta.ok) return fallo(respuesta, 'No pudimos publicar el cuestionario');
+
+  refrescarPanel();
 
   return {
     errores: [],
@@ -521,6 +541,8 @@ export async function registrarMedio(
 
   if (!respuesta.ok) return fallo(respuesta, 'No pudimos registrar el archivo');
 
+  refrescarPanel();
+
   return { errores: [], listo: 'Archivo registrado en la biblioteca.' };
 }
 
@@ -542,6 +564,7 @@ export async function actualizarMedio(
   revalidateTag('galerias');
   revalidateTag('novedades');
   revalidateTag('eventos');
+  refrescarPanel();
 
   return GUARDADO;
 }
@@ -552,6 +575,8 @@ export async function eliminarMedio(_anterior: EstadoPanel, datos: FormData): Pr
 
   const respuesta = await llamarApi(`/medios/${id}`, { metodo: 'DELETE' });
   if (!respuesta.ok) return fallo(respuesta, 'No pudimos borrar el archivo');
+
+  refrescarPanel();
 
   return { errores: [], listo: 'Archivo borrado.' };
 }
@@ -575,6 +600,8 @@ export async function invitarUsuario(
   });
 
   if (!respuesta.ok) return fallo(respuesta, 'No pudimos enviar la invitación');
+
+  refrescarPanel();
 
   // La contrasena la define quien recibe la invitacion, no quien invita.
   return {
@@ -601,6 +628,8 @@ export async function actualizarUsuario(
   // La API impide quedarse sin ningun administrador activo y cambiarse el
   // propio rol; esos mensajes hay que mostrarlos, no esconderlos en el log.
   if (!respuesta.ok) return fallo(respuesta, 'No pudimos actualizar la cuenta');
+
+  refrescarPanel();
 
   return GUARDADO;
 }

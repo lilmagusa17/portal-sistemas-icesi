@@ -1,5 +1,6 @@
 import type { InscripcionAdmin } from '@plataforma/types';
-import { puedeAdministrar } from '@plataforma/types';
+import { NOMBRE_ESTADO_INSCRIPCION, puedeAdministrar } from '@plataforma/types';
+import { fechaHoraPlana } from '../../../../lib/formato';
 import { listarPanel } from '../../../../lib/panel';
 import { sesionActual } from '../../../../lib/sesion';
 
@@ -16,6 +17,9 @@ import { sesionActual } from '../../../../lib/sesion';
  *   Colombia mete todo en una sola columna.
  * - **BOM al inicio**: sin el, Excel abre el archivo como ANSI y las tildes
  *   salen rotas.
+ * - **Estado y fecha legibles**: la columna dice `Recibida`, no `NUEVA`, y la
+ *   fecha va como `AAAA-MM-DD HH:mm` en hora de Cali. Quien abre esto es
+ *   admisiones, no el programa que lo genero.
  */
 
 const SEPARADOR = ';';
@@ -65,9 +69,9 @@ export async function GET(peticion: Request) {
     [
       celda(fila.id),
       celda(fila.convocatoria),
-      celda(fila.estado),
+      celda(NOMBRE_ESTADO_INSCRIPCION[fila.estado] ?? fila.estado),
       celda(fila.canal),
-      celda(fila.creadoEn),
+      celda(fechaHoraPlana(fila.creadoEn)),
       celda(fila.aspirante ? 'Sí' : 'No'),
       ...claves.map((clave) => celda(fila.respuestas[clave])),
     ].join(SEPARADOR),
