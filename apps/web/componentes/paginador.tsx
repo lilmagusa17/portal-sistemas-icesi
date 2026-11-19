@@ -13,15 +13,27 @@ import { cn, variantesBoton } from '@plataforma/ui';
 export function Paginador({
   base,
   meta,
+  parametros,
 }: {
   base: Route;
   meta: { pagina: number; paginas: number };
+  /** Filtros vigentes del listado: sin esto, pasar de pagina los perderia. */
+  parametros?: Record<string, string | undefined>;
 }) {
   if (meta.paginas <= 1) return null;
 
   const anterior = meta.pagina - 1;
   const siguiente = meta.pagina + 1;
-  const direccion = (numero: number) => (numero <= 1 ? base : `${base}?pagina=${numero}`) as Route;
+
+  const direccion = (numero: number) => {
+    const consulta = new URLSearchParams();
+    for (const [clave, valor] of Object.entries(parametros ?? {})) {
+      if (valor) consulta.set(clave, valor);
+    }
+    if (numero > 1) consulta.set('pagina', String(numero));
+    const cadena = consulta.toString();
+    return (cadena ? `${base}?${cadena}` : base) as Route;
+  };
 
   return (
     <nav aria-label="Paginación" className="flex items-center justify-between gap-4">

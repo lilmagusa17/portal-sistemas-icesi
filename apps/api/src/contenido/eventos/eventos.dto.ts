@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CrearEventoDto {
@@ -65,6 +66,9 @@ export class CrearEventoDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  // Cadena vacia = quitar el enlace. Sin esto `@IsUrl` la rechazaria y desde el
+  // panel no habria forma de borrar un enlace ya guardado.
+  @ValidateIf((dto: CrearEventoDto) => dto.enlaceExterno !== '')
   @IsUrl()
   @MaxLength(400)
   enlaceExterno?: string;

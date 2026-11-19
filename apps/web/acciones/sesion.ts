@@ -1,6 +1,8 @@
 'use server';
 
 import type { Perfil } from '@plataforma/types';
+import { puedeAdministrar } from '@plataforma/types';
+import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 import { llamarApi, olvidarSesion } from '../lib/sesion';
 import type { EstadoFormulario } from './estados';
@@ -20,6 +22,19 @@ function texto(datos: FormData, campo: string): string {
 
 function marcada(datos: FormData, campo: string): boolean {
   return datos.get(campo) !== null;
+}
+
+/**
+ * A donde se va alguien despues de entrar.
+ *
+ * Si venia de una pagina protegida, el middleware dejo la ruta en `siguiente` y
+ * se la devolvemos. Solo se aceptan rutas de este sitio: una que empiece por
+ * `//` o por `http` seria un destino ajeno, y eso convierte el ingreso en un
+ * trampolin para llevar a la gente a otra parte con la sesion recien abierta.
+ */
+function destino(siguiente: string, rol: Perfil['rol']): Route {
+  if (siguiente.startsWith('/') && !siguiente.startsWith('//')) return siguiente as Route;
+  return puedeAdministrar(rol) ? '/admin' : '/aspirante';
 }
 
 export async function ingresar(
@@ -48,7 +63,7 @@ export async function ingresar(
     };
   }
 
-  redirect('/aspirante');
+  redirect(destino(texto(datos, 'siguiente'), respuesta.datos?.rol ?? 'ASPIRANTE'));
 }
 
 export async function registrarse(

@@ -1,6 +1,7 @@
 import type { Perfil } from '@plataforma/types';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
+import { COOKIE_ACCESO, COOKIE_REFRESCO } from './nombres-cookies';
 
 /**
  * Sesion del lado del servidor.
@@ -18,8 +19,7 @@ import { cache } from 'react';
 const BASE =
   process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
 
-export const COOKIE_ACCESO = 'acceso';
-export const COOKIE_REFRESCO = 'refresco';
+export { COOKIE_ACCESO, COOKIE_REFRESCO } from './nombres-cookies';
 
 /**
  * La API marca la cookie de refresco con la ruta de su propio endpoint. En la
@@ -37,7 +37,7 @@ export type Respuesta<T> = {
 };
 
 type Peticion = {
-  metodo?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  metodo?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   cuerpo?: unknown;
   /** Copia al navegador las cookies que devuelva la API (ingreso, registro). */
   propagarCookies?: boolean;

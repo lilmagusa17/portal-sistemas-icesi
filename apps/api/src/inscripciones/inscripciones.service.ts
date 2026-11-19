@@ -15,8 +15,14 @@ import type {
   CambiarEstadoInscripcionDto,
   CrearInscripcionDto,
   FiltroInscripcionesDto,
+  PublicarFormularioDto,
 } from './dto/inscripciones.dto';
-import { camposDelEsquema, leerEsquema, validarRespuestas } from './esquema-formulario';
+import {
+  camposDelEsquema,
+  esquemaFormulario,
+  leerEsquema,
+  validarRespuestas,
+} from './esquema-formulario';
 
 /** Clave de configuracion con la convocatoria vigente y si esta abierta. */
 const CLAVE_CONFIGURACION = 'inscripciones';
@@ -78,6 +84,99 @@ export class InscripcionesService {
       abierta: ajustes.abierta ?? true,
       mensajeCierre: ajustes.mensajeCierre ?? null,
     };
+  }
+
+  /**
+   * Cuestionario vigente tal como esta guardado, para el editor del panel.
+   *
+   * A diferencia de `formularioActivo`, aqui el esquema no se valida al leer:
+   * si quedo mal definido hay que poder abrirlo y corregirlo, no recibir un
+   * error que deja el editor vacio.
+   */
+  async formularioParaEditar() {
+    const formulario = await this.prisma.formularioInscripcion.findFirst({
+      where: { activo: true },
+      orderBy: { version: 'desc' },
+      select: {
+        version: true,
+        titulo: true,
+        descripcion: true,
+        esquema: true,
+        actualizadoEn: true,
+      },
+    });
+
+    const ajustes = await this.ajustes();
+
+    return {
+      formulario,
+      convocatoria: ajustes.convocatoria ?? this.convocatoriaPorDefecto(),
+      abierta: ajustes.abierta ?? true,
+      mensajeCierre: ajustes.mensajeCierre ?? null,
+      versiones: await this.prisma.formularioInscripcion.count(),
+    };
+  }
+
+  /**
+   * Publica una version nueva del cuestionario.
+   *
+   * Nunca se edita la version vigente: las inscripciones ya enviadas apuntan al
+   * formulario con el que se llenaron y cambiarlo bajo sus pies dejaria
+   * respuestas sin pregunta. Publicar crea la version siguiente y desactiva la
+   * anterior, que queda como historia.
+   */
+  async publicarFormulario(
+    dto: PublicarFormularioDto,
+    actor: UsuarioAutenticado,
+    ip?: string | null,
+  ) {
+    const revisado = esquemaFormulario.safeParse(dto.esquema);
+    if (!revisado.success) {
+      throw new BadRequestException(
+        revisado.error.issues.map(
+          (problema) => `${problema.path.join('.') || 'esquema'}: ${problema.message}`,
+        ),
+      );
+    }
+
+    // El id de cada campo es la clave con la que se guarda la respuesta: dos
+    // campos con el mismo id escribirian en la misma propiedad del Json.
+    const ids = camposDelEsquema(revisado.data).map((campo) => campo.id);
+    const repetidos = [...new Set(ids.filter((id, indice) => ids.indexOf(id) !== indice))];
+    if (repetidos.length > 0) {
+      throw new BadRequestException(`Hay ids de campo repetidos: ${repetidos.join(', ')}`);
+    }
+
+    const ultima = await this.prisma.formularioInscripcion.aggregate({ _max: { version: true } });
+    const version = (ultima._max.version ?? 0) + 1;
+
+    const [, creado] = await this.prisma.$transaction([
+      this.prisma.formularioInscripcion.updateMany({
+        where: { activo: true },
+        data: { activo: false },
+      }),
+      this.prisma.formularioInscripcion.create({
+        data: {
+          version,
+          titulo: dto.titulo.trim(),
+          descripcion: dto.descripcion?.trim() ?? null,
+          esquema: revisado.data,
+          activo: true,
+        },
+        select: { id: true, version: true, titulo: true, activo: true },
+      }),
+    ]);
+
+    await this.auditoria.registrar({
+      actorId: actor.id,
+      accion: 'inscripcion.publicarFormulario',
+      entidad: 'FormularioInscripcion',
+      entidadId: creado.id,
+      cambios: { version, campos: ids.length },
+      ip,
+    });
+
+    return creado;
   }
 
   /** Correo de la persona, tomado del primer campo de tipo email del esquema. */

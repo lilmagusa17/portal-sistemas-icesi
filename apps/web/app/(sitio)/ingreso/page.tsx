@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { puedeAdministrar } from '@plataforma/types';
 import { redirect } from 'next/navigation';
 import { Contenedor, Tarjeta, TarjetaCuerpo } from '@plataforma/ui';
 import { CabeceraPagina } from '../../../componentes/cabecera-pagina';
@@ -15,9 +16,15 @@ export const metadata: Metadata = {
 /** Lee la cookie de sesion, asi que se renderiza por peticion. */
 export const dynamic = 'force-dynamic';
 
-export default async function PaginaIngreso() {
-  // Quien ya entro no tiene nada que hacer aqui.
-  if (await sesionActual()) redirect('/aspirante');
+export default async function PaginaIngreso({
+  searchParams,
+}: {
+  searchParams: Promise<{ siguiente?: string }>;
+}) {
+  const [perfil, { siguiente }] = await Promise.all([sesionActual(), searchParams]);
+
+  // Quien ya entro no tiene nada que hacer aqui: se va a su propia zona.
+  if (perfil) redirect(puedeAdministrar(perfil.rol) ? '/admin' : '/aspirante');
 
   return (
     <>
@@ -31,7 +38,7 @@ export default async function PaginaIngreso() {
       <Contenedor className="py-12 sm:py-16">
         <Tarjeta className="mx-auto max-w-lg">
           <TarjetaCuerpo className="gap-6 sm:p-8">
-            <FormularioIngreso />
+            <FormularioIngreso siguiente={siguiente} />
           </TarjetaCuerpo>
         </Tarjeta>
       </Contenedor>

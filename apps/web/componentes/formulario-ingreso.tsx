@@ -13,11 +13,14 @@ import { ESTADO_INICIAL } from '../acciones/estados';
  * envia el POST, la accion corre en el servidor y la respuesta vuelve con los
  * errores. Con JavaScript, lo mismo sin recargar.
  */
-export function FormularioIngreso() {
+export function FormularioIngreso({ siguiente }: { siguiente?: string }) {
   const [estado, accion, enviando] = useActionState(ingresar, ESTADO_INICIAL);
 
   return (
     <form action={accion} className="flex flex-col gap-5" noValidate>
+      {/* A donde volver: lo pone el middleware cuando alguien pide una pagina
+          con sesion sin tenerla. */}
+      {siguiente && <input type="hidden" name="siguiente" value={siguiente} />}
       {estado.errores.length > 0 && (
         <Alerta tono="atencion" titulo="No pudimos iniciar tu sesión">
           <ul className="flex flex-col gap-1">

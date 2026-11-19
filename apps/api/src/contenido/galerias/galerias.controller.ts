@@ -44,7 +44,11 @@ export class GaleriasController {
   @ApiCookieAuth('acceso')
   @ApiOperation({ summary: 'Listado del panel' })
   listarAdministracion(@Query() filtro: FiltroContenidoDto) {
-    return this.galerias.listarAdmin(filtro, filtrosDeContenido(filtro));
+    // Solo la cuenta de archivos: el listado del panel no necesita cada item y
+    // traerlos multiplicaria la consulta por el tamano de cada galeria.
+    return this.galerias.listarAdmin(filtro, filtrosDeContenido(filtro), {
+      _count: { select: { items: true } },
+    });
   }
 
   @Get('admin/:id')

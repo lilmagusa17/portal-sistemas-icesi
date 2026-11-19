@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EstadoInscripcion } from '@prisma/client';
-import { IsBoolean, IsEnum, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { PaginacionDto } from '../../comun/dto/paginacion.dto';
 
 export class CrearInscripcionDto {
@@ -26,6 +34,28 @@ export class CrearInscripcionDto {
   @IsString()
   @MaxLength(60)
   canal?: string;
+}
+
+export class PublicarFormularioDto {
+  @ApiProperty({ example: 'Cuestionario de inscripción' })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(160)
+  titulo!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  descripcion?: string;
+
+  @ApiProperty({
+    description: 'Pasos y campos del cuestionario. Se valida con el esquema del modulo.',
+    type: 'object',
+    additionalProperties: true,
+  })
+  @IsObject()
+  esquema!: Record<string, unknown>;
 }
 
 export class FiltroInscripcionesDto extends PaginacionDto {

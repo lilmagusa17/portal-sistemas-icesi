@@ -38,6 +38,15 @@ export class TrayectoriasController {
     return this.trayectorias.listarAdmin(filtro, filtrosDeContenido(filtro));
   }
 
+  // Va antes de `:slug` para que el parametro no se coma la ruta.
+  @Get('admin/:id')
+  @Roles(Rol.ADMIN, Rol.EDITOR)
+  @ApiCookieAuth('acceso')
+  @ApiOperation({ summary: 'Detalle para edicion' })
+  obtenerParaEditar(@Param('id') id: string) {
+    return this.trayectorias.obtenerPorId(id);
+  }
+
   @Get(':slug')
   @Publico()
   @ApiOperation({ summary: 'Detalle publico por slug' })

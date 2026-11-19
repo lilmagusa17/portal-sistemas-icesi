@@ -9,6 +9,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { PaginacionDto } from '../../comun/dto/paginacion.dto';
 
@@ -58,6 +59,8 @@ export class CrearGraduadoDto {
 
   @ApiPropertyOptional({ description: 'Perfil publico, por ejemplo LinkedIn' })
   @IsOptional()
+  // Cadena vacia = quitar el enlace; ver la misma nota en eventos.dto.ts.
+  @ValidateIf((dto: CrearGraduadoDto) => dto.enlacePerfil !== '')
   @IsUrl()
   @MaxLength(400)
   enlacePerfil?: string;

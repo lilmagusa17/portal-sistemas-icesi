@@ -1,0 +1,642 @@
+'use server';
+
+import { revalidateTag } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { instanteDesdeEntrada } from '../lib/formato';
+import { llamarApi } from '../lib/sesion';
+import type { EstadoPanel } from './estados';
+
+/**
+ * Escrituras del panel administrativo.
+ *
+ * Todo pasa por aqui y no por `fetch` desde el navegador, igual que en el resto
+ * del sitio: la cookie de sesion es `httpOnly` y la reenvia el servidor de
+ * Next. El panel no conoce la URL de la API.
+ *
+ * Dos reglas que se repiten en cada accion:
+ *
+ * - **Se invalida la etiqueta de cache de lo que cambio.** El sitio publico
+ *   sirve los listados cacheados; publicar una novedad sin invalidar
+ *   `novedades` dejaria la portada vieja hasta un minuto.
+ * - **Un campo opcional vacio se manda como cadena vacia, no se omite.** Omitir
+ *   significa "no lo toques" en los DTO de la API; mandarlo vacio es lo que
+ *   permite borrar un dato que ya estaba guardado.
+ *
+ * Los permisos no se revisan aqui: los revisa la API con el rol de la sesion.
+ * Una accion de servidor es una ruta publica mas, asi que confiar en que la
+ * pantalla ya filtro seria confiar en el cliente.
+ */
+
+type Respuesta = { ok: boolean; errores: string[] };
+
+function texto(datos: FormData, campo: string): string {
+  const valor = datos.get(campo);
+  return typeof valor === 'string' ? valor.trim() : '';
+}
+
+function marcada(datos: FormData, campo: string): boolean {
+  return datos.get(campo) !== null;
+}
+
+function entero(datos: FormData, campo: string): number | undefined {
+  const valor = texto(datos, campo);
+  if (!valor) return undefined;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? Math.trunc(numero) : undefined;
+}
+
+/**
+ * Lee el documento que arma el editor de bloques.
+ *
+ * Viaja como JSON en un campo oculto. Si llega roto se devuelve `null` para que
+ * la accion avise, en vez de guardar un documento vacio y borrarle el texto a
+ * quien estaba editando.
+ */
+function documento(datos: FormData, campo: string): unknown[] | null {
+  const crudo = texto(datos, campo);
+  if (!crudo) return [];
+  try {
+    const valor: unknown = JSON.parse(crudo);
+    return Array.isArray(valor) ? valor : null;
+  } catch {
+    return null;
+  }
+}
+
+function fallo(respuesta: Respuesta, respaldo: string): EstadoPanel {
+  return {
+    errores: respuesta.errores.length > 0 ? respuesta.errores : [respaldo],
+    listo: null,
+  };
+}
+
+const GUARDADO: EstadoPanel = { errores: [], listo: 'Cambios guardados.' };
+
+/* ------------------------------------------------------------------ *
+ * Novedades
+ * ------------------------------------------------------------------ */
+
+export async function guardarNovedad(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  const bloques = documento(datos, 'bloques');
+  if (!bloques)
+    return { errores: ['No pudimos leer el contenido. Recarga e intenta de nuevo.'], listo: null };
+
+  const cuerpo = {
+    titulo: texto(datos, 'titulo'),
+    resumen: texto(datos, 'resumen'),
+    // El cuerpo de una novedad se guarda como `{ bloques: [...] }`; el de una
+    // pagina, como arreglo suelto. Asi estaba en la base desde la Fase 2.
+    cuerpo: { bloques },
+    portadaId: texto(datos, 'portadaId'),
+    visibilidad: texto(datos, 'visibilidad') || 'PUBLICA',
+  };
+
+  const respuesta = id
+    ? await llamarApi<{ id: string }>(`/novedades/${id}`, { metodo: 'PATCH', cuerpo })
+    : await llamarApi<{ id: string }>('/novedades', { metodo: 'POST', cuerpo });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar la novedad');
+
+  revalidateTag('novedades');
+  if (id) return GUARDADO;
+
+  redirect(`/admin/novedades/${respuesta.datos?.id ?? ''}`);
+}
+
+/* ------------------------------------------------------------------ *
+ * Eventos
+ * ------------------------------------------------------------------ */
+
+export async function guardarEvento(_anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  const bloques = documento(datos, 'bloques');
+  if (!bloques)
+    return {
+      errores: ['No pudimos leer la descripción. Recarga e intenta de nuevo.'],
+      listo: null,
+    };
+
+  const inicio = instanteDesdeEntrada(texto(datos, 'inicioEn'));
+  if (!inicio) return { errores: ['Falta la fecha y hora de inicio'], listo: null };
+
+  const finCrudo = texto(datos, 'finEn');
+  const fin = finCrudo ? instanteDesdeEntrada(finCrudo) : null;
+  if (finCrudo && !fin) return { errores: ['La fecha de cierre no es válida'], listo: null };
+
+  const cuerpo = {
+    titulo: texto(datos, 'titulo'),
+    resumen: texto(datos, 'resumen'),
+    descripcion: { bloques },
+    inicioEn: inicio,
+    ...(fin ? { finEn: fin } : {}),
+    lugar: texto(datos, 'lugar'),
+    modalidad: texto(datos, 'modalidad') || 'PRESENCIAL',
+    // `cupo` tiene minimo 1 en la API: vacio significa sin limite, y eso se
+    // dice omitiendo el campo al crear y mandando null no es opcion, asi que
+    // al editar se manda solo cuando hay numero.
+    ...(entero(datos, 'cupo') !== undefined ? { cupo: entero(datos, 'cupo') } : {}),
+    enlaceExterno: texto(datos, 'enlaceExterno'),
+    portadaId: texto(datos, 'portadaId'),
+    visibilidad: texto(datos, 'visibilidad') || 'PUBLICA',
+  };
+
+  const respuesta = id
+    ? await llamarApi<{ id: string }>(`/eventos/${id}`, { metodo: 'PATCH', cuerpo })
+    : await llamarApi<{ id: string }>('/eventos', { metodo: 'POST', cuerpo });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar el evento');
+
+  revalidateTag('eventos');
+  if (id) return GUARDADO;
+
+  redirect(`/admin/eventos/${respuesta.datos?.id ?? ''}`);
+}
+
+/* ------------------------------------------------------------------ *
+ * Paginas
+ * ------------------------------------------------------------------ */
+
+export async function guardarPagina(_anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  const bloques = documento(datos, 'bloques');
+  if (!bloques)
+    return { errores: ['No pudimos leer el contenido. Recarga e intenta de nuevo.'], listo: null };
+
+  const cuerpo = {
+    titulo: texto(datos, 'titulo'),
+    ...(texto(datos, 'slug') ? { slug: texto(datos, 'slug') } : {}),
+    resumen: texto(datos, 'resumen'),
+    bloques,
+    seoTitulo: texto(datos, 'seoTitulo'),
+    seoDescripcion: texto(datos, 'seoDescripcion'),
+  };
+
+  const respuesta = id
+    ? await llamarApi<{ id: string }>(`/paginas/${id}`, { metodo: 'PATCH', cuerpo })
+    : await llamarApi<{ id: string }>('/paginas', { metodo: 'POST', cuerpo });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar la página');
+
+  revalidateTag('paginas');
+  if (id) return GUARDADO;
+
+  redirect(`/admin/paginas/${respuesta.datos?.id ?? ''}`);
+}
+
+/* ------------------------------------------------------------------ *
+ * Galerias
+ * ------------------------------------------------------------------ */
+
+export async function guardarGaleria(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+
+  const cuerpo = {
+    titulo: texto(datos, 'titulo'),
+    descripcion: texto(datos, 'descripcion'),
+    orden: entero(datos, 'orden') ?? 0,
+  };
+
+  const respuesta = id
+    ? await llamarApi<{ id: string }>(`/galerias/${id}`, { metodo: 'PATCH', cuerpo })
+    : await llamarApi<{ id: string }>('/galerias', { metodo: 'POST', cuerpo });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar la galería');
+
+  revalidateTag('galerias');
+  if (id) return GUARDADO;
+
+  redirect(`/admin/galerias/${respuesta.datos?.id ?? ''}`);
+}
+
+export async function agregarItemGaleria(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  const medioId = texto(datos, 'medioId');
+  if (!id || !medioId) return { errores: ['Elige un archivo de la biblioteca'], listo: null };
+
+  const respuesta = await llamarApi(`/galerias/${id}/items`, {
+    metodo: 'POST',
+    cuerpo: {
+      medioId,
+      titulo: texto(datos, 'titulo'),
+      descripcion: texto(datos, 'descripcion'),
+      orden: entero(datos, 'orden') ?? 0,
+    },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos agregar el archivo');
+
+  revalidateTag('galerias');
+  return { errores: [], listo: 'Archivo agregado.' };
+}
+
+export async function quitarItemGaleria(datos: FormData): Promise<void> {
+  const id = texto(datos, 'id');
+  const itemId = texto(datos, 'itemId');
+  if (!id || !itemId) return;
+
+  await llamarApi(`/galerias/${id}/items/${itemId}`, { metodo: 'DELETE' });
+  revalidateTag('galerias');
+}
+
+/* ------------------------------------------------------------------ *
+ * Graduados y trayectorias
+ * ------------------------------------------------------------------ */
+
+export async function guardarGraduado(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+
+  const cuerpo = {
+    nombre: texto(datos, 'nombre'),
+    cargo: texto(datos, 'cargo'),
+    empresa: texto(datos, 'empresa'),
+    pais: texto(datos, 'pais'),
+    enlacePerfil: texto(datos, 'enlacePerfil'),
+    testimonio: texto(datos, 'testimonio'),
+    fotoId: texto(datos, 'fotoId'),
+    destacado: marcada(datos, 'destacado'),
+    orden: entero(datos, 'orden') ?? 0,
+  };
+
+  const respuesta = id
+    ? await llamarApi<{ id: string }>(`/graduados/${id}`, { metodo: 'PATCH', cuerpo })
+    : await llamarApi<{ id: string }>('/graduados', { metodo: 'POST', cuerpo });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar el perfil');
+
+  revalidateTag('graduados');
+  if (id) return GUARDADO;
+
+  redirect(`/admin/graduados/${respuesta.datos?.id ?? ''}`);
+}
+
+export async function guardarTrayectoria(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+
+  const cuerpo = {
+    nombre: texto(datos, 'nombre'),
+    tipo: texto(datos, 'tipo') || 'RUTA_CERTIFICABLE',
+    descripcion: texto(datos, 'descripcion'),
+    certificacion: texto(datos, 'certificacion'),
+    iconoId: texto(datos, 'iconoId'),
+    orden: entero(datos, 'orden') ?? 0,
+  };
+
+  const respuesta = id
+    ? await llamarApi<{ id: string }>(`/trayectorias/${id}`, { metodo: 'PATCH', cuerpo })
+    : await llamarApi<{ id: string }>('/trayectorias', { metodo: 'POST', cuerpo });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar la trayectoria');
+
+  revalidateTag('trayectorias');
+  if (id) return GUARDADO;
+
+  redirect(`/admin/trayectorias/${respuesta.datos?.id ?? ''}`);
+}
+
+/* ------------------------------------------------------------------ *
+ * Estado del contenido
+ * ------------------------------------------------------------------ */
+
+/**
+ * Rutas y etiquetas de cache por seccion.
+ *
+ * Es una lista cerrada a proposito: la seccion llega en el formulario y sin
+ * esta tabla una peticion inventada podria apuntar a cualquier ruta de la API.
+ */
+const SECCIONES = {
+  novedades: 'novedades',
+  eventos: 'eventos',
+  paginas: 'paginas',
+  galerias: 'galerias',
+  graduados: 'graduados',
+  trayectorias: 'trayectorias',
+} as const;
+
+type Seccion = keyof typeof SECCIONES;
+
+const ESTADOS = ['BORRADOR', 'PUBLICADO', 'ARCHIVADO'] as const;
+
+/**
+ * Publica, vuelve a borrador o archiva.
+ *
+ * Es una sola accion para las seis secciones porque el endpoint es el mismo
+ * (`PATCH /<seccion>/:id/estado`) y la pantalla solo cambia el texto del boton.
+ */
+export async function cambiarEstadoContenido(datos: FormData): Promise<void> {
+  const seccion = texto(datos, 'seccion') as Seccion;
+  const id = texto(datos, 'id');
+  const estado = texto(datos, 'estado');
+
+  if (!(seccion in SECCIONES) || !id) return;
+  if (!ESTADOS.includes(estado as (typeof ESTADOS)[number])) return;
+
+  const respuesta = await llamarApi(`/${seccion}/${id}/estado`, {
+    metodo: 'PATCH',
+    cuerpo: { estado },
+  });
+
+  // Se invalida igual si falla: no cuesta nada y evita dejar el sitio mostrando
+  // algo distinto de lo que quedo guardado.
+  revalidateTag(SECCIONES[seccion]);
+
+  if (!respuesta.ok) {
+    console.error(`No se pudo cambiar el estado de ${seccion}/${id}:`, respuesta.errores);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Inscripciones
+ * ------------------------------------------------------------------ */
+
+export async function guardarInscripcion(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  const estado = texto(datos, 'estado');
+  if (!id || !estado) return { errores: ['Falta el estado'], listo: null };
+
+  const respuesta = await llamarApi(`/inscripciones/admin/${id}/estado`, {
+    metodo: 'PATCH',
+    cuerpo: { estado, notasInternas: texto(datos, 'notasInternas') },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos actualizar la inscripción');
+
+  return { errores: [], listo: 'Inscripción actualizada.' };
+}
+
+/* ------------------------------------------------------------------ *
+ * Cuestionario y ajustes del sitio
+ * ------------------------------------------------------------------ */
+
+export async function publicarCuestionario(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const crudo = texto(datos, 'esquema');
+
+  let esquema: unknown;
+  try {
+    esquema = JSON.parse(crudo);
+  } catch {
+    return { errores: ['No pudimos leer las preguntas. Recarga e intenta de nuevo.'], listo: null };
+  }
+
+  const respuesta = await llamarApi<{ version: number }>('/inscripciones/formulario', {
+    metodo: 'POST',
+    cuerpo: {
+      titulo: texto(datos, 'titulo'),
+      descripcion: texto(datos, 'descripcion'),
+      esquema,
+    },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos publicar el cuestionario');
+
+  return {
+    errores: [],
+    listo: `Publicada la versión ${respuesta.datos?.version ?? ''} del cuestionario.`,
+  };
+}
+
+export async function guardarConvocatoria(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const respuesta = await llamarApi('/configuracion/inscripciones', {
+    metodo: 'PUT',
+    cuerpo: {
+      valor: {
+        convocatoria: texto(datos, 'convocatoria'),
+        abierta: marcada(datos, 'abierta'),
+        mensajeCierre: texto(datos, 'mensajeCierre'),
+      },
+      descripcion: 'Convocatoria vigente del cuestionario de inscripción y si está abierta',
+    },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar la convocatoria');
+
+  revalidateTag('configuracion');
+  return GUARDADO;
+}
+
+export async function guardarAjustes(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  // Tres claves de configuracion en un solo formulario: para quien administra
+  // son "los datos del programa" y separarlos en tres pantallas no ayuda.
+  const peticiones = [
+    {
+      clave: 'contacto',
+      descripcion: 'Datos de contacto que muestra el sitio',
+      valor: {
+        direccion: texto(datos, 'direccion'),
+        telefono: texto(datos, 'telefono'),
+        email: texto(datos, 'email'),
+      },
+    },
+    {
+      clave: 'redes',
+      descripcion: 'Redes sociales del programa',
+      valor: {
+        instagram: texto(datos, 'instagram'),
+        linkedin: texto(datos, 'linkedin'),
+        youtube: texto(datos, 'youtube'),
+      },
+    },
+    {
+      clave: 'programa',
+      descripcion: 'Ficha del programa',
+      valor: {
+        nombre: texto(datos, 'nombre'),
+        profundizacion: texto(datos, 'profundizacion'),
+        snies: texto(datos, 'snies'),
+        duracionSemestres: entero(datos, 'duracionSemestres') ?? 0,
+        creditos: entero(datos, 'creditos') ?? 0,
+        titulo: texto(datos, 'tituloOtorgado'),
+        acreditacion: texto(datos, 'acreditacion'),
+        facultad: texto(datos, 'facultad'),
+      },
+    },
+  ];
+
+  const errores: string[] = [];
+  for (const peticion of peticiones) {
+    const respuesta = await llamarApi(`/configuracion/${peticion.clave}`, {
+      metodo: 'PUT',
+      cuerpo: { valor: peticion.valor, descripcion: peticion.descripcion },
+    });
+    if (!respuesta.ok) {
+      errores.push(
+        ...(respuesta.errores.length > 0
+          ? respuesta.errores
+          : [`No pudimos guardar "${peticion.clave}"`]),
+      );
+    }
+  }
+
+  revalidateTag('configuracion');
+
+  return errores.length > 0 ? { errores, listo: null } : GUARDADO;
+}
+
+/* ------------------------------------------------------------------ *
+ * Biblioteca de medios
+ * ------------------------------------------------------------------ */
+
+export async function registrarMedio(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const respuesta = await llamarApi('/medios', {
+    metodo: 'POST',
+    cuerpo: {
+      url: texto(datos, 'url'),
+      tipo: texto(datos, 'tipo') || 'IMAGEN',
+      alt: texto(datos, 'alt'),
+      credito: texto(datos, 'credito'),
+      ...(entero(datos, 'ancho') !== undefined ? { ancho: entero(datos, 'ancho') } : {}),
+      ...(entero(datos, 'alto') !== undefined ? { alto: entero(datos, 'alto') } : {}),
+    },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos registrar el archivo');
+
+  return { errores: [], listo: 'Archivo registrado en la biblioteca.' };
+}
+
+export async function actualizarMedio(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  if (!id) return { errores: ['Falta el archivo'], listo: null };
+
+  const respuesta = await llamarApi(`/medios/${id}`, {
+    metodo: 'PATCH',
+    cuerpo: { alt: texto(datos, 'alt'), credito: texto(datos, 'credito') },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar el archivo');
+
+  // El mismo archivo aparece en galerias y como portada de novedades y eventos.
+  revalidateTag('galerias');
+  revalidateTag('novedades');
+  revalidateTag('eventos');
+
+  return GUARDADO;
+}
+
+export async function eliminarMedio(_anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  if (!id) return { errores: ['Falta el archivo'], listo: null };
+
+  const respuesta = await llamarApi(`/medios/${id}`, { metodo: 'DELETE' });
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos borrar el archivo');
+
+  return { errores: [], listo: 'Archivo borrado.' };
+}
+
+/* ------------------------------------------------------------------ *
+ * Personas
+ * ------------------------------------------------------------------ */
+
+export async function invitarUsuario(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const respuesta = await llamarApi<{ email: string }>('/usuarios/invitaciones', {
+    metodo: 'POST',
+    cuerpo: {
+      email: texto(datos, 'email'),
+      nombre: texto(datos, 'nombre'),
+      apellido: texto(datos, 'apellido'),
+      rol: texto(datos, 'rol') || 'EDITOR',
+    },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos enviar la invitación');
+
+  // La contrasena la define quien recibe la invitacion, no quien invita.
+  return {
+    errores: [],
+    listo: `Invitación enviada a ${respuesta.datos?.email ?? texto(datos, 'email')}.`,
+  };
+}
+
+export async function actualizarUsuario(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  if (!id) return { errores: ['Falta la persona'], listo: null };
+
+  const cuerpo: Record<string, string> = {};
+  const rol = texto(datos, 'rol');
+  const estado = texto(datos, 'estado');
+  if (rol) cuerpo['rol'] = rol;
+  if (estado) cuerpo['estado'] = estado;
+
+  const respuesta = await llamarApi(`/usuarios/${id}`, { metodo: 'PATCH', cuerpo });
+
+  // La API impide quedarse sin ningun administrador activo y cambiarse el
+  // propio rol; esos mensajes hay que mostrarlos, no esconderlos en el log.
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos actualizar la cuenta');
+
+  return GUARDADO;
+}
+
+export async function reenviarInvitacion(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const id = texto(datos, 'id');
+  if (!id) return { errores: ['Falta la persona'], listo: null };
+
+  const respuesta = await llamarApi(`/usuarios/${id}/invitaciones`, { metodo: 'POST' });
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos reenviar la invitación');
+
+  return { errores: [], listo: 'Invitación reenviada.' };
+}
+
+export async function cambiarMiPassword(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const actual = String(datos.get('passwordActual') ?? '');
+  const nueva = String(datos.get('passwordNueva') ?? '');
+  const repetida = String(datos.get('passwordRepetida') ?? '');
+
+  if (nueva !== repetida) {
+    return { errores: ['La contraseña nueva y su repetición no coinciden'], listo: null };
+  }
+
+  const respuesta = await llamarApi('/auth/cambiar-password', {
+    metodo: 'POST',
+    cuerpo: { passwordActual: actual, passwordNueva: nueva },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos cambiar tu contraseña');
+
+  // La API revoca las otras sesiones al cambiarla; esta sigue viva.
+  return { errores: [], listo: 'Contraseña actualizada.' };
+}

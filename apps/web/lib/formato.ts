@@ -89,3 +89,47 @@ export function esFutura(valor: string | Date | null | undefined): boolean {
   const fecha = aFecha(valor);
   return fecha ? fecha.getTime() > Date.now() : false;
 }
+
+/**
+ * Desfase fijo de Colombia. El pais no usa horario de verano, asi que el
+ * desfase es constante y se puede escribir a mano sin arriesgar una hora
+ * corrida media parte del ano.
+ */
+export const DESFASE_COLOMBIA = '-05:00';
+
+/**
+ * Valor para un `<input type="datetime-local">` en hora de Cali.
+ *
+ * Se formatea con el local `sv-SE` a proposito: es el unico que entrega el
+ * orden `AAAA-MM-DD HH:mm` que el control espera, sin armar la cadena a mano
+ * con los componentes de la fecha.
+ */
+const formatoEntrada = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: ZONA,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+export function paraEntradaFechaHora(valor: string | Date | null | undefined): string {
+  const fecha = aFecha(valor);
+  return fecha ? formatoEntrada.format(fecha).replace(' ', 'T') : '';
+}
+
+/**
+ * Convierte lo que escribe un `<input type="datetime-local">` en un instante.
+ *
+ * El control entrega una hora sin zona (`2027-02-18T15:00`). Si se pasara tal
+ * cual, el servidor la interpretaria en su propia zona —en produccion, UTC— y
+ * el evento se publicaria cinco horas corrido. Por eso se le pega el desfase
+ * de Colombia antes de mandarla a la API.
+ */
+export function instanteDesdeEntrada(valor: string): string | null {
+  if (!valor) return null;
+  const conSegundos = valor.length === 16 ? `${valor}:00` : valor;
+  const fecha = new Date(`${conSegundos}${DESFASE_COLOMBIA}`);
+  return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
+}
