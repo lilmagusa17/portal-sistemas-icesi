@@ -148,6 +148,27 @@ revisar "publicar ids repetidos" 400   "$(codigo POST "$API/inscripciones/formul
 revisar "publicar cuestionario como admin" 201   "$(codigo POST "$API/inscripciones/formulario" "$ADMIN" "{\"titulo\":\"Cuestionario de inscripcion\",\"descripcion\":\"Publicado por la prueba de humo.\",\"esquema\":$ESQUEMA}")"
 revisar "el formulario publico sigue sirviendo" 200 "$(codigo GET "$API/inscripciones/formulario")"
 
+echo "== Portal del estudiante =="
+# Los dos endpoints que agrega la fase 8: el detalle de novedades con sesion
+# (que es lo que deja ver las internas) y la edicion del propio perfil.
+codigo GET "$API/novedades" > /dev/null
+SLUG="$(leer datos.0.slug)"
+
+revisar "detalle con sesion sin sesion" 401 "$(codigo GET "$API/novedades/mias/$SLUG")"
+revisar "detalle con sesion de aspirante" 200 "$(codigo GET "$API/novedades/mias/$SLUG" "$ASPIRANTE")"
+revisar "detalle con sesion que no existe" 404   "$(codigo GET "$API/novedades/mias/esta-novedad-no-existe" "$ASPIRANTE")"
+revisar "listado con internas sin sesion" 401 "$(codigo GET "$API/novedades/mias")"
+revisar "listado con internas con sesion" 200 "$(codigo GET "$API/novedades/mias" "$ASPIRANTE")"
+
+revisar "editar mi perfil sin sesion" 401   "$(codigo PATCH "$API/auth/yo" "" '{"nombre":"Nadie"}')"
+revisar "editar mi perfil con nombre corto" 400   "$(codigo PATCH "$API/auth/yo" "$ASPIRANTE" '{"nombre":"A"}')"
+revisar "editar mi perfil sin tocar el rol" 200   "$(codigo PATCH "$API/auth/yo" "$ASPIRANTE" '{"nombre":"Ana Maria","apellido":"Prueba"}')"
+revisar "el nombre quedo guardado" "Ana Maria" "$(leer nombre)"
+revisar "el rol sigue siendo el mismo" "ASPIRANTE" "$(leer rol)"
+# El rol no es un campo editable del perfil: con forbidNonWhitelisted, mandarlo
+# no lo cambia a escondidas, lo rechaza.
+revisar "el rol no viaja en el perfil" 400   "$(codigo PATCH "$API/auth/yo" "$ASPIRANTE" '{"nombre":"Ana Maria","rol":"ADMIN"}')"
+
 echo "== Limite de peticiones =="
 for _ in 1 2 3 4 5 6; do
   ULTIMO="$(codigo POST "$API/auth/ingreso" "" '{"email":"nadie@correo.com","password":"loQueSea2026"}')"

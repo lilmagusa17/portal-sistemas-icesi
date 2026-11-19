@@ -285,4 +285,23 @@ export class AuthService {
       emailVerificado: usuario.emailVerificadoEn !== null,
     };
   }
+
+  /**
+   * Cambia el nombre de la propia cuenta.
+   *
+   * Solo nombre y apellido: el correo esta verificado y es la identidad con la
+   * que se ingresa, y el rol lo decide quien administra. Un apellido vacio se
+   * guarda como `null`, no como cadena vacia, para que el resto del sitio solo
+   * tenga un caso de "no hay apellido".
+   */
+  async actualizarPerfil(usuarioId: string, nombre: string, apellido?: string) {
+    const limpio = apellido?.trim() ?? '';
+
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { nombre: nombre.trim(), apellido: limpio === '' ? null : limpio },
+    });
+
+    return this.perfil(usuarioId);
+  }
 }

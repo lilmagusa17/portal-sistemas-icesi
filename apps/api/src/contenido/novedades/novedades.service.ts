@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Rol, Visibilidad } from '@prisma/client';
 import { AuditoriaService } from '../../auditoria/auditoria.service';
 import type { PaginacionDto } from '../../comun/dto/paginacion.dto';
@@ -60,6 +60,25 @@ export class NovedadesService extends ContenidoService {
 
   obtenerPublicaPorSlug(slug: string) {
     return this.obtenerPublicadoPorSlug(slug, INCLUIR);
+  }
+
+  /**
+   * Detalle para quien tiene sesion: deja ver tambien las internas.
+   *
+   * Hace falta porque el detalle publico filtra por `visibilidad: PUBLICA`, asi
+   * que una novedad interna daria 404 en el portal del estudiante aunque ahi
+   * mismo aparezca en el listado.
+   */
+  async obtenerParaUsuarioPorSlug(slug: string, usuario: UsuarioAutenticado) {
+    if (usuario.rol === Rol.ASPIRANTE) return this.obtenerPublicaPorSlug(slug);
+
+    const registro = await this.delegado.findFirst({
+      where: { slug, estado: 'PUBLICADO', publicadoEn: { lte: new Date() } },
+      include: INCLUIR,
+    });
+
+    if (!registro) throw new NotFoundException('Novedad no encontrada');
+    return registro;
   }
 
   crear(dto: CrearNovedadDto, actor: UsuarioAutenticado, ip?: string | null) {

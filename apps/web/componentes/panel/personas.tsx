@@ -1,6 +1,6 @@
 'use client';
 
-import type { Perfil, UsuarioAdmin } from '@plataforma/types';
+import type { UsuarioAdmin } from '@plataforma/types';
 import {
   ALCANCE_ROL,
   ESTADOS_USUARIO,
@@ -10,12 +10,7 @@ import {
 } from '@plataforma/types';
 import { useActionState } from 'react';
 import { Boton, Campo, Insignia } from '@plataforma/ui';
-import {
-  actualizarUsuario,
-  cambiarMiPassword,
-  invitarUsuario,
-  reenviarInvitacion,
-} from '../../acciones/panel';
+import { actualizarUsuario, invitarUsuario, reenviarInvitacion } from '../../acciones/panel';
 import { ESTADO_INICIAL_PANEL } from '../../acciones/estados';
 import { MensajesPanel } from './mensajes';
 import { Selector } from './selector';
@@ -124,49 +119,5 @@ export function FilaUsuario({ usuario, esYo }: { usuario: UsuarioAdmin; esYo: bo
         </form>
       )}
     </div>
-  );
-}
-
-/** Cambio de la propia contrasena. */
-export function FormularioPassword({ perfil }: { perfil: Perfil }) {
-  const [estado, accion, enviando] = useActionState(cambiarMiPassword, ESTADO_INICIAL_PANEL);
-
-  return (
-    <form action={accion} className="flex flex-col gap-5">
-      <MensajesPanel estado={estado} />
-
-      {/* El correo va de solo lectura: cambiarlo tocaria la verificacion y los
-          tokens de sesion, y eso no es parte de esta fase. */}
-      <Campo etiqueta="Correo" value={perfil.email} readOnly disabled />
-
-      <Campo
-        etiqueta="Contraseña actual"
-        name="passwordActual"
-        type="password"
-        required
-        autoComplete="current-password"
-      />
-      <Campo
-        etiqueta="Contraseña nueva"
-        name="passwordNueva"
-        type="password"
-        required
-        minLength={10}
-        autoComplete="new-password"
-        ayuda="Al menos 10 caracteres."
-      />
-      <Campo
-        etiqueta="Repite la contraseña nueva"
-        name="passwordRepetida"
-        type="password"
-        required
-        minLength={10}
-        autoComplete="new-password"
-      />
-
-      <Boton type="submit" disabled={enviando}>
-        {enviando ? 'Guardando…' : 'Cambiar contraseña'}
-      </Boton>
-    </form>
   );
 }

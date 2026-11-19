@@ -1,7 +1,7 @@
 'use server';
 
 import type { Perfil } from '@plataforma/types';
-import { puedeAdministrar } from '@plataforma/types';
+import { inicioSegunRol } from '@plataforma/types';
 import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 import { llamarApi, olvidarSesion } from '../lib/sesion';
@@ -34,7 +34,7 @@ function marcada(datos: FormData, campo: string): boolean {
  */
 function destino(siguiente: string, rol: Perfil['rol']): Route {
   if (siguiente.startsWith('/') && !siguiente.startsWith('//')) return siguiente as Route;
-  return puedeAdministrar(rol) ? '/admin' : '/aspirante';
+  return inicioSegunRol(rol) as Route;
 }
 
 export async function ingresar(

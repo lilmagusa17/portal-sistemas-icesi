@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -7,6 +7,7 @@ import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../comun/tipos/usuario-autenticado';
 import { AuthService, type Contexto, type SesionEmitida } from './auth.service';
 import {
+  ActualizarPerfilDto,
   CambiarPasswordDto,
   IngresoDto,
   MensajeDto,
@@ -129,6 +130,17 @@ export class AuthController {
   @ApiOkResponse({ type: PerfilDto })
   async yo(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilDto> {
     return this.auth.perfil(usuario.id);
+  }
+
+  @Patch('yo')
+  @ApiCookieAuth('acceso')
+  @ApiOperation({ summary: 'Cambia el nombre de la propia cuenta' })
+  @ApiOkResponse({ type: PerfilDto })
+  async actualizarYo(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Body() dto: ActualizarPerfilDto,
+  ): Promise<PerfilDto> {
+    return this.auth.actualizarPerfil(usuario.id, dto.nombre, dto.apellido);
   }
 
   @Post('verificar-correo')

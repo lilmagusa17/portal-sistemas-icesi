@@ -458,6 +458,67 @@ export async function guardarConvocatoria(
   return GUARDADO;
 }
 
+/**
+ * Enlaces a recursos del portal del estudiante.
+ *
+ * Van en la clave `recursos` de configuracion y no en una tabla: son cuatro o
+ * cinco direcciones que el programa cambia una vez al año. La lista llega como
+ * JSON desde el editor y aqui se vuelve a limpiar, porque una accion de
+ * servidor recibe lo que le manden, no solo lo que manda la pantalla.
+ */
+export async function guardarRecursos(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const crudo = texto(datos, 'recursos');
+
+  let lista: unknown;
+  try {
+    lista = JSON.parse(crudo || '[]');
+  } catch {
+    return { errores: ['No pudimos leer la lista. Recarga e intenta de nuevo.'], listo: null };
+  }
+
+  if (!Array.isArray(lista)) {
+    return { errores: ['La lista de enlaces llegó mal formada'], listo: null };
+  }
+
+  const limpios: { titulo: string; url: string; descripcion?: string }[] = [];
+  for (const fila of lista) {
+    if (typeof fila !== 'object' || fila === null) continue;
+    const titulo = String((fila as Record<string, unknown>)['titulo'] ?? '').trim();
+    const url = String((fila as Record<string, unknown>)['url'] ?? '').trim();
+    const descripcion = String((fila as Record<string, unknown>)['descripcion'] ?? '').trim();
+
+    if (!titulo || !url) continue;
+    // Solo direcciones web: un `javascript:` en un enlace del portal seria un
+    // problema de seguridad, y un `mailto:` no es un recurso.
+    if (!/^https?:\/\//i.test(url)) {
+      return {
+        errores: [`La dirección de "${titulo}" debe empezar por http o https`],
+        listo: null,
+      };
+    }
+
+    limpios.push({ titulo, url, ...(descripcion ? { descripcion } : {}) });
+  }
+
+  const respuesta = await llamarApi('/configuracion/recursos', {
+    metodo: 'PUT',
+    cuerpo: {
+      valor: limpios,
+      descripcion: 'Enlaces a recursos del portal del estudiante',
+    },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos guardar los enlaces');
+
+  revalidateTag('configuracion');
+  refrescarPanel();
+
+  return GUARDADO;
+}
+
 export async function guardarAjustes(
   _anterior: EstadoPanel,
   datos: FormData,

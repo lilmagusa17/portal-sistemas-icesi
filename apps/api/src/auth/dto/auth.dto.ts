@@ -111,6 +111,27 @@ export class PerfilDto {
   @ApiProperty() emailVerificado!: boolean;
 }
 
+/**
+ * Lo que una persona puede cambiar de su propia cuenta.
+ *
+ * No incluye correo ni rol: el correo esta verificado y atado a las sesiones, y
+ * el rol lo asigna quien administra. Son dos cosas distintas de "editar mi
+ * perfil" y por eso no viven en este DTO.
+ */
+export class ActualizarPerfilDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  nombre!: string;
+
+  @ApiPropertyOptional({ description: 'Cadena vacía lo borra.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  apellido?: string;
+}
+
 export class MensajeDto {
   @ApiProperty() mensaje!: string;
 }

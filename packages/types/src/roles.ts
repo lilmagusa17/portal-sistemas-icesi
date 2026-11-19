@@ -17,3 +17,18 @@ export const RUTAS_POR_ROL: Record<Rol, readonly string[]> = {
 export function puedeAdministrar(rol: Rol): boolean {
   return rol === 'ADMIN' || rol === 'EDITOR';
 }
+
+/**
+ * Dónde empieza cada rol al ingresar.
+ *
+ * Sale de `RUTAS_POR_ROL` para que no haya dos listas que mantener: si mañana
+ * un rol gana una zona propia, el destino cambia con ella.
+ */
+export function inicioSegunRol(rol: Rol): string {
+  return RUTAS_POR_ROL[rol][0] ?? '/aspirante';
+}
+
+/** Quién ve las novedades internas: todos menos quien aún no estudia aquí. */
+export function puedeVerInternas(rol: Rol): boolean {
+  return rol !== 'ASPIRANTE';
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -16,7 +17,7 @@ import { cn, variantesBoton } from '@plataforma/ui';
  * nadie necesita en el primer cuadro.
  */
 
-type Estado = { autenticado: boolean };
+type Estado = { autenticado: boolean; inicio: string | null };
 
 export function EnlaceSesion({
   variante = 'fantasma',
@@ -50,12 +51,12 @@ export function EnlaceSesion({
   }, [ruta]);
 
   const autenticado = estado?.autenticado ?? false;
+  // El destino lo decide el servidor segun el rol: un estudiante va a su
+  // portal, quien administra al panel y un aspirante a su cuenta.
+  const destino = (autenticado ? (estado?.inicio ?? '/aspirante') : '/ingreso') as Route;
 
   return (
-    <Link
-      href={autenticado ? '/aspirante' : '/ingreso'}
-      className={cn(variantesBoton({ variante, tamano, ancho }), 'min-w-26')}
-    >
+    <Link href={destino} className={cn(variantesBoton({ variante, tamano, ancho }), 'min-w-26')}>
       {autenticado ? 'Mi cuenta' : 'Ingresar'}
     </Link>
   );

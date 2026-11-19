@@ -41,6 +41,11 @@ type Peticion = {
   cuerpo?: unknown;
   /** Copia al navegador las cookies que devuelva la API (ingreso, registro). */
   propagarCookies?: boolean;
+  /**
+   * Uso interno: corta el reintento tras refrescar, para que un 401 del propio
+   * `/auth/refrescar` no entre en bucle.
+   */
+  sinReintento?: boolean;
 };
 
 function mensajes(cuerpo: unknown): string[] {
@@ -110,13 +115,42 @@ async function guardarCookies(respuesta: Response): Promise<void> {
   }
 }
 
-/** Llama a la API con la sesion de quien navega. Nunca lanza por un 4xx. */
-export async function llamarApi<T>(ruta: string, peticion: Peticion = {}): Promise<Respuesta<T>> {
-  const cookie = await cabeceraCookie();
+/**
+ * Arma la cabecera `Cookie` con lo que acaba de emitir la API.
+ *
+ * Hace falta para el reintento tras refrescar: en un Server Component no se
+ * puede escribir en el almacen de cookies, asi que el token nuevo solo existe
+ * en la respuesta del refresco y hay que leerlo de ahi.
+ */
+function cookieDeRespuesta(respuesta: Response): string | undefined {
+  const pares: string[] = [];
 
-  let respuesta: Response;
+  for (const cruda of respuesta.headers.getSetCookie?.() ?? []) {
+    const [asignacion] = cruda.split(';');
+    if (!asignacion) continue;
+    const separador = asignacion.indexOf('=');
+    if (separador < 1) continue;
+
+    const nombre = asignacion.slice(0, separador).trim();
+    const valor = asignacion.slice(separador + 1).trim();
+    if (nombre === COOKIE_ACCESO || nombre === COOKIE_REFRESCO) {
+      pares.push(`${nombre}=${valor}`);
+    }
+  }
+
+  return pares.length > 0 ? pares.join('; ') : undefined;
+}
+
+const SIN_RED = 'No pudimos comunicarnos con el servidor. Intenta de nuevo en un momento.';
+
+/** Una sola ida a la API, con la cabecera `Cookie` que se le pase. */
+async function pedir(
+  ruta: string,
+  peticion: Peticion,
+  cookie: string | undefined,
+): Promise<Response | null> {
   try {
-    respuesta = await fetch(`${BASE}${ruta}`, {
+    return await fetch(`${BASE}${ruta}`, {
       method: peticion.metodo ?? 'GET',
       headers: {
         Accept: 'application/json',
@@ -129,16 +163,11 @@ export async function llamarApi<T>(ruta: string, peticion: Peticion = {}): Promi
     });
   } catch (error) {
     console.error(`API inalcanzable en ${ruta}:`, error instanceof Error ? error.message : error);
-    return {
-      ok: false,
-      estado: 0,
-      datos: null,
-      errores: ['No pudimos comunicarnos con el servidor. Intenta de nuevo en un momento.'],
-    };
+    return null;
   }
+}
 
-  if (peticion.propagarCookies) await guardarCookies(respuesta);
-
+async function leer<T>(respuesta: Response): Promise<Respuesta<T>> {
   const texto = await respuesta.text();
   const cuerpo: unknown = texto ? JSON.parse(texto) : null;
 
@@ -151,10 +180,53 @@ export async function llamarApi<T>(ruta: string, peticion: Peticion = {}): Promi
 }
 
 /**
+ * Llama a la API con la sesion de quien navega. Nunca lanza por un 4xx.
+ *
+ * Si la API responde 401 y hay cookie de refresco, rota la sesion y repite la
+ * peticion una vez. Sin eso, una pantalla abierta mas de quince minutos —lo que
+ * vive el token de acceso— respondia "Unauthorized" al guardar aunque la sesion
+ * siguiera viva: solo `sesionActual` refrescaba, y las acciones del panel y del
+ * portal llaman aqui directo.
+ */
+export async function llamarApi<T>(ruta: string, peticion: Peticion = {}): Promise<Respuesta<T>> {
+  const cookie = await cabeceraCookie();
+
+  const respuesta = await pedir(ruta, peticion, cookie);
+  if (!respuesta) return { ok: false, estado: 0, datos: null, errores: [SIN_RED] };
+
+  if (peticion.propagarCookies) await guardarCookies(respuesta);
+
+  const puedeRefrescar =
+    respuesta.status === 401 && !peticion.sinReintento && cookie?.includes(`${COOKIE_REFRESCO}=`);
+
+  if (!puedeRefrescar) return leer<T>(respuesta);
+
+  const renovada = await pedir('/auth/refrescar', { metodo: 'POST', sinReintento: true }, cookie);
+  if (!renovada?.ok) return leer<T>(respuesta);
+
+  await guardarCookies(renovada);
+
+  // El reintento usa las cookies de la respuesta del refresco y no el almacen:
+  // en un Server Component no se puede escribir en el almacen y el token nuevo
+  // se perderia.
+  const frescas = cookieDeRespuesta(renovada) ?? cookie;
+  const segunda = await pedir(ruta, peticion, frescas);
+  if (!segunda) return { ok: false, estado: 0, datos: null, errores: [SIN_RED] };
+
+  if (peticion.propagarCookies) await guardarCookies(segunda);
+
+  return leer<T>(segunda);
+}
+
+/**
  * Perfil de quien navega, o `null` si no hay sesion.
  *
  * `cache` lo resuelve una sola vez por peticion: la cabecera, el portal y la
  * pagina pueden preguntar sin multiplicar llamadas a la API.
+ *
+ * No refresca por su cuenta: eso lo hace `llamarApi` para cualquier ruta. Si lo
+ * intentara tambien aqui, el refresco rotaria el token dos veces y el segundo
+ * intento viajaria con uno ya invalidado.
  */
 export const sesionActual = cache(async (): Promise<Perfil | null> => {
   const almacen = await cookies();
@@ -162,19 +234,7 @@ export const sesionActual = cache(async (): Promise<Perfil | null> => {
   if (!almacen.get(COOKIE_ACCESO) && !almacen.get(COOKIE_REFRESCO)) return null;
 
   const respuesta = await llamarApi<Perfil>('/auth/yo');
-  if (respuesta.ok) return respuesta.datos;
-
-  // El token de acceso vive quince minutos; el de refresco, dias. Si expiro el
-  // primero se intenta rotar antes de dar la sesion por perdida.
-  if (respuesta.estado === 401 && almacen.get(COOKIE_REFRESCO)) {
-    const renovada = await llamarApi<Perfil>('/auth/refrescar', {
-      metodo: 'POST',
-      propagarCookies: true,
-    });
-    if (renovada.ok) return renovada.datos;
-  }
-
-  return null;
+  return respuesta.ok ? respuesta.datos : null;
 });
 
 /** Borra las cookies de sesion del navegador. Solo en server actions. */

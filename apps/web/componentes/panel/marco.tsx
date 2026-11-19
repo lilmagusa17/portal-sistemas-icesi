@@ -35,6 +35,7 @@ const ADMISIONES: Entrada[] = [
 
 const SITIO: Entrada[] = [
   { href: '/admin/usuarios', etiqueta: 'Personas' },
+  { href: '/admin/recursos', etiqueta: 'Recursos del portal' },
   { href: '/admin/ajustes', etiqueta: 'Ajustes del sitio' },
 ];
 

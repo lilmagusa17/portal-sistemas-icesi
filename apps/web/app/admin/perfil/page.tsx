@@ -1,15 +1,16 @@
 import { ALCANCE_ROL, NOMBRE_ROL } from '@plataforma/types';
 import { Alerta, Insignia, Tarjeta, TarjetaCuerpo } from '@plataforma/ui';
 import { EncabezadoPanel } from '../../../componentes/panel/encabezado';
-import { FormularioPassword } from '../../../componentes/panel/personas';
+import { FormularioMisDatos, FormularioPassword } from '../../../componentes/cuenta';
 import { exigirPanel } from '../../../lib/panel';
 
 /**
  * Perfil de quien administra.
  *
- * Lo unico que se edita es la contrasena. El nombre y el rol los cambia un
- * administrador desde Personas, y el correo no se toca: cambiarlo arrastra la
- * verificacion y las sesiones, y no es parte de esta fase.
+ * Se editan el nombre y la contrasena. El rol no: lo asigna otro administrador
+ * desde Personas, que ademas no deja editar la propia cuenta. El correo tampoco:
+ * cambiarlo arrastra la verificacion y las sesiones, y eso no es parte de estas
+ * fases.
  */
 export default async function PaginaPerfilPanel() {
   const perfil = await exigirPanel();
@@ -53,6 +54,8 @@ export default async function PaginaPerfilPanel() {
                 Revisa el enlace que te llegó al crear la cuenta.
               </Alerta>
             )}
+
+            <FormularioMisDatos perfil={perfil} />
           </TarjetaCuerpo>
         </Tarjeta>
 

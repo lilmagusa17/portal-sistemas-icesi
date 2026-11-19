@@ -302,3 +302,68 @@ pendiente desde la Fase 6.
 - `/admin` sin sesión redirige a `/ingreso?siguiente=/admin`, y al entrar lleva de vuelta al panel.
 - A 375 px la bandeja de inscripciones no desborda en horizontal (`scrollWidth` = 375) y tiene un
   solo `h1`.
+
+## Fase 8 — Portal del estudiante
+
+**Objetivo:** que alguien que ya estudia en el programa tenga un lugar propio: las novedades
+internas, la agenda, los enlaces que usa a diario y sus datos. Es la primera zona pensada para
+quien ya está adentro, no para quien está decidiendo si entra.
+
+### Qué quedó
+
+| Pantalla | Ruta | Qué muestra |
+|---|---|---|
+| Inicio | `/portal` | Últimas tres novedades, lo que viene y los enlaces |
+| Novedades | `/portal/novedades` + `[slug]` | Públicas e internas, con insignia en las internas |
+| Agenda | `/portal/agenda` | Eventos por venir y a los que ya asistió |
+| Recursos | `/portal/recursos` | Enlaces que mantiene el programa |
+| Mi perfil | `/portal/perfil` | Nombre editable y cambio de contraseña |
+
+En la API: `GET /novedades/mias/:slug` (detalle con sesión, que sí sirve las internas) y
+`PATCH /auth/yo` (nombre y apellido de la propia cuenta). En el panel: pantalla nueva
+`/admin/recursos`, que guarda la clave `recursos` de configuración.
+
+| Decisión | Por qué |
+|---|---|
+| El portal vive dentro del grupo `(sitio)`, con la cabecera y el pie públicos | Para un estudiante el portal es una parte más del sitio del programa, no una herramienta aparte como el panel. Lo único que agrega el marco es el saludo y las pestañas |
+| La guardia pregunta "¿ya pertenece al programa?", no "¿es estudiante?" | `puedeVerInternas` deja pasar también a administradores y editores: son personal del programa y las novedades internas también son para ellos. Un aspirante va a su portal de admisiones, donde sí hay algo para él |
+| A dónde va cada rol al ingresar sale de `RUTAS_POR_ROL`, no de una lista nueva | Ya existía esa tabla para el *middleware*. Con `inicioSegunRol` el ingreso, la cabecera y las redirecciones del panel y del portal leen lo mismo, y añadir una zona a un rol las cambia todas de una vez |
+| `/sesion/estado` devuelve la ruta de inicio, no el rol | La cabecera solo necesita saber a dónde apuntar el enlace de cuenta. El rol de quien navega no tiene por qué viajar al navegador |
+| El detalle de novedades del portal es un endpoint aparte | El detalle público filtra por `visibilidad: PUBLICA`: una novedad interna daría 404 ahí aunque aparezca en el listado del portal. Son dos preguntas distintas y cada una tiene su ruta |
+| Una novedad interna se marca en pantalla, en el listado y en el detalle | Quien la lee tiene que saber que eso no está en el sitio público antes de reenviarlo. Sin la insignia, la única diferencia visible sería ninguna |
+| El registro a eventos no se repite en el portal: lleva a la página pública del evento | Ese formulario ya resuelve el caso con y sin sesión desde la Fase 6. Tener dos caminos a la misma cosa es tener dos cosas que arreglar |
+| La agenda es una lista, no una cuadrícula de mes | Son dos o tres eventos al mes y lo que se pregunta es "qué viene", no "qué pasa el 14". Una cuadrícula ocuparía la pantalla entera en móvil para mostrar casi todo vacío |
+| Los enlaces a recursos viven en los ajustes (`configuracion.recursos`), no en una tabla | Son cuatro o cinco direcciones que el programa cambia una vez al año. Una tabla con su CRUD sería más maquinaria que dato |
+| Esa lista se edita en una pantalla propia del panel, no como una sección más de Ajustes | Es una lista que crece y se reordena, no un puñado de campos fijos |
+| Los enlaces son direcciones públicas, y la pantalla del panel lo dice | `GET /configuracion` es público, así que lo que se guarde ahí se puede leer sin sesión. Cada servicio enlazado pide su propio ingreso; lo que no puede ir ahí es una dirección que sirva de atajo a datos privados |
+| El perfil editable solo deja cambiar nombre y apellido | El correo está verificado y es con lo que se ingresa; el rol lo asigna quien administra, y Personas además no deja editar la propia cuenta. Mostrarlos de solo lectura es más claro que esconderlos |
+| Los formularios de la propia cuenta salieron de `componentes/panel` a `componentes/cuenta.tsx` | Los usan el panel y el portal, y la API no distingue quién los pide. Tenerlos dos veces sería garantizar que algún día se comporten distinto. De paso, quien administra ahora sí puede cambiarse el nombre: antes no podía desde ninguna pantalla |
+| `llamarApi` refresca la sesión y repite la petición una vez ante un 401 | Apareció probando el panel: una pantalla abierta más de quince minutos —lo que vive el token de acceso— respondía "Unauthorized" al guardar aunque la sesión siguiera viva. Solo `sesionActual` refrescaba, y las acciones llaman a `llamarApi` directo. El reintento usa las cookies de la respuesta del refresco porque en un Server Component no se puede escribir en el almacén |
+
+**Qué no quedó, a propósito:** notas, horarios y cualquier integración académica, como dice el plan;
+cancelar un registro a un evento (sigue sin endpoint desde la Fase 6); novedades internas por
+cohorte o por asignatura, que necesitaría un modelo de grupos que no existe; y notificaciones por
+correo de lo interno, que son Fase 10 en adelante si el programa las pide.
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (4 proyectos) y `pnpm build` en verde. Las
+  cinco rutas de `/portal` y `/admin/recursos` salen como dinámicas en el reporte del build.
+- `bash apps/api/scripts/probar-auth.sh`: 70 comprobaciones, todas pasan. Las 11 nuevas cubren el
+  detalle con sesión (401 sin sesión, 200 con ella, 404 si el slug no existe), el listado con
+  internas y la edición del perfil (401, 400 con nombre corto, 200, y que el rol no se pueda colar
+  en el cuerpo: 400).
+- Recorrido en el navegador con una cuenta de estudiante creada para la prueba (registrada como
+  aspirante y promovida desde Personas): ingreso con `siguiente=/portal`, las cinco pantallas,
+  guardar el apellido (queda guardado al recargar) y los enlaces que se acababan de registrar en el
+  panel.
+- Visibilidad interna, de punta a punta: una novedad marcada `INTERNA` y publicada aparece en
+  `/portal/novedades` con su insignia y en su detalle, y no aparece en `/novedades`; su detalle
+  público responde 404.
+- Guardias: un estudiante que pide `/admin` termina en `/portal`; un aspirante que pide `/portal`
+  termina en `/aspirante`, incluso llegando desde `/ingreso?siguiente=/portal`; sin sesión, el
+  *middleware* manda a `/ingreso?siguiente=/portal`.
+- El enlace "Mi cuenta" de la cabecera apunta a `/portal` con sesión de estudiante y a `/aspirante`
+  con sesión de aspirante.
+- A 375 px ninguna pantalla del portal desborda en horizontal (`scrollWidth` = 375) y cada una tiene
+  un solo `h1`, el del marco.

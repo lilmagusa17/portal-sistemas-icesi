@@ -169,10 +169,24 @@ export type DatosPrograma = {
   facultad?: string;
 };
 
+/**
+ * Enlace del portal del estudiante.
+ *
+ * Vive en los ajustes del sitio, no en una tabla propia: son cuatro o cinco
+ * direcciones que el programa cambia una vez al año, y una tabla con su CRUD
+ * seria mas maquinaria que dato.
+ */
+export type RecursoEstudiante = {
+  titulo: string;
+  url: string;
+  descripcion?: string;
+};
+
 export type AjustesSitio = {
   contacto?: ContactoSitio;
   redes?: RedesSitio;
   programa?: DatosPrograma;
+  recursos?: RecursoEstudiante[];
 };
 
 export const NOMBRE_MODALIDAD: Record<Modalidad, string> = {

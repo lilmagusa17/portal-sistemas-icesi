@@ -37,6 +37,15 @@ export class NovedadesController {
     return this.novedades.listarParaUsuario(paginacion, usuario);
   }
 
+  // Antes de `:slug`, que es publico: Nest resuelve por orden de declaracion y
+  // `mias/algo` entraria por el detalle publico, que no sirve las internas.
+  @Get('mias/:slug')
+  @ApiCookieAuth('acceso')
+  @ApiOperation({ summary: 'Detalle por slug para el usuario autenticado (incluye internas)' })
+  obtenerParaUsuario(@Param('slug') slug: string, @UsuarioActual() usuario: UsuarioAutenticado) {
+    return this.novedades.obtenerParaUsuarioPorSlug(slug, usuario);
+  }
+
   @Get('admin')
   @Roles(Rol.ADMIN, Rol.EDITOR)
   @ApiCookieAuth('acceso')

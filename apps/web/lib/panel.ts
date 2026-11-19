@@ -1,5 +1,6 @@
 import type { Perfil, RespuestaPaginada } from '@plataforma/types';
-import { puedeAdministrar } from '@plataforma/types';
+import { inicioSegunRol, puedeAdministrar } from '@plataforma/types';
+import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 import { llamarApi, sesionActual } from './sesion';
 
@@ -24,7 +25,7 @@ export async function exigirPanel(): Promise<Perfil> {
 
   // Un aspirante o estudiante con sesion valida pasa el middleware: aqui se le
   // manda a su propio portal en vez de mostrarle un error.
-  if (!puedeAdministrar(perfil.rol)) redirect('/aspirante');
+  if (!puedeAdministrar(perfil.rol)) redirect(inicioSegunRol(perfil.rol) as Route);
 
   return perfil;
 }
