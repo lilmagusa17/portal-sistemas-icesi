@@ -24,6 +24,13 @@ export const esquemaEntorno = z.object({
   RESEND_API_KEY: z.string().optional(),
   CORREO_REMITENTE: z.string().default('Ingenieria de Sistemas <no-responder@icesi.edu.co>'),
 
+  // Medios. Sin estas tres variables la subida directa queda apagada y la
+  // biblioteca solo registra archivos ya alojados por URL.
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_CARPETA: z.string().default('sistemas'),
+
   // Usuario administrador que crea el seed
   SEED_ADMIN_EMAIL: z.string().email().default('admin@icesi.edu.co'),
   SEED_ADMIN_PASSWORD: z.string().min(12).default('CambiaEstaClave2026'),

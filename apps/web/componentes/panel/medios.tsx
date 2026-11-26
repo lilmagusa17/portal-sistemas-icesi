@@ -2,19 +2,20 @@
 
 import type { MedioAdmin } from '@plataforma/types';
 import { useActionState } from 'react';
-import { Boton, Campo, Insignia } from '@plataforma/ui';
+import { Boton, Campo, IconoReproducir, Insignia } from '@plataforma/ui';
 import { actualizarMedio, eliminarMedio, registrarMedio } from '../../acciones/panel';
 import { ESTADO_INICIAL_PANEL } from '../../acciones/estados';
+import { MedioImagen } from '../medio-imagen';
+import { duracionLegible } from '../../lib/medios';
 import { MensajesPanel } from './mensajes';
 import { Selector } from './selector';
 
 /**
- * Biblioteca de medios.
+ * Registra un archivo que ya esta alojado en otro lado.
  *
- * Aqui se registra un archivo que ya esta alojado en otro lado, no se sube: la
- * subida firmada a Cloudinary y el recorte son Fase 9. Hasta entonces esto es
- * lo que permite que el panel elija portadas e imagenes de galeria sin tocar
- * la base a mano.
+ * Convive con `SubidaMedio`, que sube a Cloudinary. Este sigue haciendo falta:
+ * es como entraron las fotos que el programa entrego en disco, que se sirven
+ * desde `/medios`, y es la salida si algun dia se cambia de proveedor.
  *
  * El texto alternativo es obligatorio desde el modelo de datos (Fase 2): una
  * imagen sin descripcion no entra, y por eso tampoco se puede dejar vacio al
@@ -83,18 +84,57 @@ export function FilaMedio({ medio }: { medio: MedioAdmin }) {
 
   return (
     <div className="border-borde rounded-media flex flex-col gap-4 border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Insignia tono={medio.tipo === 'VIDEO' ? 'morado' : 'neutro'}>
-          {medio.tipo === 'VIDEO' ? 'Video' : 'Imagen'}
-        </Insignia>
-        <a
-          href={medio.url}
-          target="_blank"
-          rel="noreferrer"
-          className="text-menor text-azul max-w-full truncate underline underline-offset-2"
-        >
-          {medio.url}
-        </a>
+      {/*
+        La miniatura es lo que hace util la lista: con veinte archivos, la URL
+        y el texto alternativo no alcanzan para reconocer cual es cual.
+      */}
+      <div className="flex items-start gap-4">
+        <div className="w-24 shrink-0">
+          {medio.tipo === 'VIDEO' ? (
+            <div className="bg-negro rounded-sutil text-blanco flex aspect-square items-center justify-center">
+              <IconoReproducir className="size-7" />
+            </div>
+          ) : (
+            <MedioImagen
+              medio={medio}
+              proporcion="cuadrada"
+              tamanos="96px"
+              className="rounded-sutil"
+            />
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Insignia tono={medio.tipo === 'VIDEO' ? 'morado' : 'neutro'}>
+              {medio.tipo === 'VIDEO' ? 'Video' : 'Imagen'}
+            </Insignia>
+            {medio.ancho && medio.alto && (
+              <span className="text-micro text-texto-tenue">
+                {medio.ancho} × {medio.alto}
+              </span>
+            )}
+            {medio.duracionSegundos && (
+              <span className="text-micro text-texto-tenue">
+                {duracionLegible(medio.duracionSegundos)}
+              </span>
+            )}
+            {medio.bytes && (
+              <span className="text-micro text-texto-tenue">
+                {(medio.bytes / (1024 * 1024)).toFixed(1)} MB
+              </span>
+            )}
+          </div>
+
+          <a
+            href={medio.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-menor text-azul block max-w-full truncate underline underline-offset-2"
+          >
+            {medio.url}
+          </a>
+        </div>
       </div>
 
       <MensajesPanel estado={guardado} />

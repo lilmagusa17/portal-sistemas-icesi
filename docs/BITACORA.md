@@ -367,3 +367,103 @@ correo de lo interno, que son Fase 10 en adelante si el programa las pide.
   con sesión de aspirante.
 - A 375 px ninguna pantalla del portal desborda en horizontal (`scrollWidth` = 375) y cada una tiene
   un solo `h1`, el del marco.
+
+## Fase 9 — Medios: fotos y video
+
+**Objetivo:** que el sitio pueda mostrar fotos y videos de verdad. Dos mitades: la maquinaria
+—subir, servir en el tamaño correcto, ver a pantalla completa— y las primeras fotos reales,
+las que entregó la dirección del programa.
+
+### Qué quedó
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Firma de subida | `GET /medios/subida` | Autoriza una subida directa a Cloudinary. Responde `{ habilitada: false }` si no hay claves |
+| `CloudinaryService` | `apps/api/src/contenido/medios/` | Firma (SHA-1 de los parámetros ordenados más la clave) y borra en Cloudinary |
+| Subida en el panel | `/admin/medios` | Elige archivo, pide el texto alternativo, sube con barra de progreso y registra la ficha |
+| `cargadorCloudinary` | `apps/web/lib/medios.ts` | `srcset` servido por Cloudinary con `f_auto,q_auto,c_limit` |
+| `MedioVideo` | `componentes/medio-video.tsx` | `<video>` con carátula sacada del propio archivo y `aria-label` obligatorio |
+| `VisorGaleria` | `componentes/visor-galeria.tsx` | Visor a pantalla completa con flechas, Inicio, Fin y Escape |
+| `preparar-medios.mjs` | `scripts/` | Prepara los originales del programa para la web y escribe `medios-reales.json` |
+
+En la base: `Medio.bytes` ya existía y ahora se llena; `publicId` pasó a `MedioPublico` porque
+es lo que permite pedir otro tamaño del mismo archivo sin guardar una fila por variante. No
+hubo migración.
+
+### Las fotos reales
+
+Llegaron 19 archivos: cuatro de la misión a Argentina, cuatro de la de Madrid, tres de las
+maratones de programación, uno de un premio Huawei y siete retratos de graduados. Quedaron
+tres galerías publicadas y los siete graduados con su foto; las portadas de novedades y
+eventos siguen con los SVG provisionales, porque para eso no hay foto.
+
+Los cuatro de Madrid no entraron: son HEIC y libvips viene sin decodificador de HEVC, así que
+`sharp` no los abre. La galería ya está escrita y el seed la omite mientras esté vacía; entra
+sola cuando lleguen los JPG.
+
+Lo que acompaña a cada foto sí sigue pendiente: el cargo y la empresa de cada graduado dicen
+"Cargo por confirmar" y "Empresa por confirmar". Una foto real no vuelve cierto el texto que
+tiene al lado, y escribir una trayectoria plausible de una persona real sería inventarla.
+
+| Decisión | Por qué |
+|---|---|
+| El archivo va del navegador a Cloudinary, no por la API | Un video de clase pesa cientos de megas. Pasarlo por Nest es ocupar su memoria y su ancho de banda para nada, y Cloudinary ya sabe reanudar una subida cortada |
+| La firma la calcula la API, no Next | Firmar en Next exigiría la clave secreta de Cloudinary en ese proceso, y la única razón para tenerla ahí sería no haber puesto el endpoint donde vive el resto de la autorización |
+| Solo se firman la carpeta y la marca de tiempo | Cualquier otro parámetro que el navegador agregue, Cloudinary lo rechaza porque no entra en la firma. Por eso la carpeta se decide en el servidor y no se recibe del cliente |
+| Sin claves, `{ habilitada: false }` y no un error | Trabajar sin Cloudinary es una forma válida de operar —así entraron estas fotos— y no una falla. El panel dibuja entonces solo el formulario por URL |
+| Al borrar, primero la fila y después el archivo | Si Cloudinary falla queda un archivo sin usar, que cuesta centavos. Al revés quedaría una fila apuntando a un archivo borrado, que se ve en el sitio |
+| Lo de Cloudinary lo redimensiona Cloudinary, no el optimizador de Next | Sería pagar dos veces por lo mismo y meter un salto de red extra ante un archivo que ya viene optimizado. Un `loader` por imagen deja convivir las dos rutas |
+| El visor es una mejora, no el mecanismo | La retícula la pinta el servidor y cada foto es un enlace al archivo. Sin JavaScript, un clic abre la foto, que es una forma razonable de verla. El componente envuelve esa retícula en vez de dibujarla |
+| `<dialog>` con `showModal()` y no un `div` | Es lo único que da gratis y bien hecho el cierre con Escape, el foco atrapado dentro y el fondo inerte. Encima solo hubo que agregar las flechas, Inicio y Fin |
+| Los huecos de la retícula son cuadrados | En la misma galería hay fotos de grupo horizontales y verticales de teléfono. Una retícula de alturas distintas se lee como un error. El recorte es solo del hueco: el visor muestra la foto entera con `object-contain` |
+| El visor no cierra al hacer clic al lado de la foto | Se probó y no cerraba: la imagen ocupa toda la zona central y `object-contain` deja las bandas vacías dentro del propio elemento, así que ese clic sigue siendo un clic sobre la imagen. Prometer una salida que no funciona es peor que no tenerla; quedan Escape y el botón Cerrar |
+| Los videos no entran al visor | Un video tiene sus propios controles y meterlo en un carrusel con flechas es pelearse con ellos |
+| La subida usa `XMLHttpRequest` y no `fetch` | `fetch` todavía no informa del progreso de subida. Cien megas sin ninguna señal de avance se ven igual que una página colgada |
+| El texto alternativo se pide antes de subir | Pedirlo después es invitar a dejarlo en blanco, y el modelo `Medio` no acepta un archivo sin descripción |
+| Los originales no van a git y sí los preparados | 37 MB de originales con metadatos de cámara —la ubicación de cada foto incluida— contra 2,2 MB de JPEG limpios. `pnpm medios:preparar` va de los unos a los otros |
+| El texto alternativo vive en el `CATALOGO` del script, no se genera | Describe lo que se ve. Es lo que oye quien no ve la foto, y eso lo escribe una persona que miró la foto |
+| El seed borra las galerías y los retratos provisionales | Sin eso, una base sembrada antes se queda con las galerías inventadas al lado de las de verdad |
+| Una galería sin fotos preparadas no se crea | En el sitio sería un enlace a una página en blanco |
+
+**Qué no quedó, a propósito:** recorte y encuadre desde el panel, que con `c_limit` y el
+recorte del script no hace falta todavía; subtítulos en los videos, que no tiene sentido
+montar sin un video real que subtitular; galería con desplazamiento infinito, con cuatro
+álbumes; y gestos de deslizar en el visor en móvil, donde los botones y el toque bastan.
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (4 proyectos) y `pnpm build` en verde.
+- `pnpm medios:preparar`: 15 de 19 archivos preparados (37 MB a 2,2 MB), con los cuatro HEIC
+  avisados por nombre. Segunda corrida: 15 sin cambios, o sea idempotente.
+- `pnpm db:seed` sobre una base ya sembrada: retira 3 galerías y 13 medios provisionales,
+  siembra 21 medios (15 reales), omite la galería de Madrid por falta de fotos y deja 7
+  graduados.
+- `bash apps/api/scripts/probar-auth.sh`: 78 comprobaciones, todas pasan. Las 8 nuevas cubren
+  el permiso de subida (401 sin sesión, 403 como aspirante, 200 como administrador), el
+  registro por URL (400 sin texto alternativo, 400 con dirección inválida, 201 con todo) y el
+  borrado (204 el que nadie usa, 400 el que está en una galería). El script acepta `API_URL`
+  para correr contra otra instancia.
+- Con claves de prueba, `GET /medios/subida` devuelve la firma, y el SHA-1 recalculado aparte
+  coincide con el que entrega la API.
+- `/admin/medios` muestra la tarjeta "Subir un archivo" contra la API con claves y el aviso
+  "La subida directa no está configurada" contra la que no las tiene.
+- Recorrido en el navegador: las tres galerías con sus fotos, el visor abre, pasa con las
+  flechas, salta con Inicio y Fin, cierra con Escape y devuelve el desplazamiento a la
+  página. Los botones del visor se anuncian como "Cerrar", "Foto anterior" y "Foto
+  siguiente".
+- Sin JavaScript no se pierde nada: cada foto de la retícula es un enlace a su archivo
+  (`/medios/misiones/argentina-2024-aws.jpg` y los demás).
+- Imagen responsiva: la foto de la retícula sirve `srcset` de 10 anchos y en una pantalla de
+  375 px con densidad 2 descarga la de 750 px.
+- A 375 px, `/galeria`, el detalle de una galería y `/graduados` no desbordan en horizontal
+  (`scrollWidth` = 375) y tienen un solo `h1`. El visor abierto tampoco desborda.
+
+### Pendiente del lado del programa
+
+1. Las cuatro fotos de la misión a Madrid en JPG: hoy son HEIC y no se pueden preparar.
+2. Cargo, empresa y país de los siete graduados, y sus testimonios si los hay.
+3. Confirmar el nombre del premio Huawei: el archivo se llama "Semillas del futuro" pero el
+   pendón de la foto dice "Huawei ICT Competition Latinoamérica 2018". En el sitio quedó como
+   "Premios y reconocimientos" para no afirmar ninguno de los dos.
+4. Autorización de uso de imagen de las personas que aparecen, si el programa no la tiene ya.
+5. Fotos para las portadas de novedades y eventos, que siguen con los SVG provisionales.

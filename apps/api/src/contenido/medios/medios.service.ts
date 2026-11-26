@@ -1,23 +1,33 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { type Prisma, TipoMedio } from '@prisma/client';
 import { AuditoriaService } from '../../auditoria/auditoria.service';
 import { construirRespuestaPaginada } from '../../comun/dto/paginacion.dto';
 import type { UsuarioAutenticado } from '../../comun/tipos/usuario-autenticado';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CloudinaryService } from './cloudinary.service';
 import type { ActualizarMedioDto, CrearMedioDto, FiltroMediosDto } from './medios.dto';
 
 /**
  * Biblioteca de medios.
  *
- * En esta fase los archivos ya estan alojados y aqui solo se registra su URL.
- * La subida directa con Cloudinary entra en la Fase 9 y reemplaza unicamente
- * la forma de crear el registro, no su estructura.
+ * Hay dos maneras de que entre un archivo y las dos terminan en la misma fila:
+ *
+ * - **Subido desde el panel.** El navegador lo manda directo a Cloudinary con
+ *   una firma de `CloudinaryService` y despues llama aqui con la URL y el
+ *   `publicId` que devolvio Cloudinary.
+ * - **Registrado por URL.** Un archivo que ya esta alojado en otro lado, que
+ *   es como se trabaja sin Cloudinary configurado y como entraron las fotos
+ *   que el programa entrego en disco.
+ *
+ * La diferencia visible esta en el borrado: lo que tiene `publicId` tambien se
+ * borra en Cloudinary.
  */
 @Injectable()
 export class MediosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditoria: AuditoriaService,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async listar(filtro: FiltroMediosDto) {
@@ -58,6 +68,7 @@ export class MediosService {
         ancho: dto.ancho ?? null,
         alto: dto.alto ?? null,
         duracionSegundos: dto.duracionSegundos ?? null,
+        bytes: dto.bytes ?? null,
         tags: dto.tags ?? [],
         creadoPorId: actor.id,
       },
@@ -130,11 +141,23 @@ export class MediosService {
     }
 
     await this.prisma.medio.delete({ where: { id } });
+
+    // El orden importa: primero la fila, despues el archivo. Si Cloudinary
+    // falla queda un archivo sin usar, que cuesta centavos; al reves quedaria
+    // una fila apuntando a un archivo borrado, que se ve en el sitio.
+    const borradoEnCloudinary = medio.publicId
+      ? await this.cloudinary.eliminar(
+          medio.publicId,
+          medio.tipo === TipoMedio.VIDEO ? 'video' : 'image',
+        )
+      : false;
+
     await this.auditoria.registrar({
       actorId: actor.id,
       accion: 'medio.eliminar',
       entidad: 'Medio',
       entidadId: id,
+      cambios: { publicId: medio.publicId, borradoEnCloudinary },
     });
   }
 }

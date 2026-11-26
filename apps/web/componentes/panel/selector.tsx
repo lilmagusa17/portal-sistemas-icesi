@@ -56,10 +56,10 @@ export function Selector({
 /**
  * Elige un archivo de la biblioteca.
  *
- * No hay subida de archivos todavia —eso entra con Cloudinary en la Fase 9—,
- * asi que aqui solo se escoge entre lo que ya esta registrado. El texto
- * alternativo es lo que se muestra como nombre: es el dato obligatorio de cada
- * medio y describe la imagen mejor que un identificador.
+ * Solo escoge entre lo que ya esta en la biblioteca; subir es trabajo de la
+ * pantalla de Biblioteca. El texto alternativo es lo que se muestra como
+ * nombre: es el dato obligatorio de cada medio y describe la imagen mejor que
+ * un identificador.
  */
 export function SelectorMedio({
   medios,

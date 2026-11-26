@@ -29,6 +29,13 @@ export type MedioPublico = {
   credito?: string | null;
   ancho?: number | null;
   alto?: number | null;
+  /**
+   * Identificador del archivo en Cloudinary. Es lo que permite pedir el mismo
+   * archivo en otro tamano o sacarle la caratula a un video sin guardar una
+   * fila por variante. Vacio en los archivos que no pasaron por ahi.
+   */
+  publicId?: string | null;
+  duracionSegundos?: number | null;
 };
 
 export type AutorPublico = {

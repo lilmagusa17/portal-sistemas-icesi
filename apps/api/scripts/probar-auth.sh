@@ -3,9 +3,10 @@
 #
 # Requiere la API corriendo (pnpm dev) y el seed cargado (pnpm db:seed).
 # Uso: bash apps/api/scripts/probar-auth.sh
+#      API_URL=http://localhost:3002/api/v1 bash apps/api/scripts/probar-auth.sh
 set -u
 
-API="http://localhost:3001/api/v1"
+API="${API_URL:-http://localhost:3001/api/v1}"
 # Carpeta propia por corrida: dos ejecuciones a la vez sobre el mismo tarro de
 # cookies se pisan entre si y el resultado deja de significar algo.
 DIR="$(mktemp -d)"
@@ -168,6 +169,29 @@ revisar "el rol sigue siendo el mismo" "ASPIRANTE" "$(leer rol)"
 # El rol no es un campo editable del perfil: con forbidNonWhitelisted, mandarlo
 # no lo cambia a escondidas, lo rechaza.
 revisar "el rol no viaja en el perfil" 400   "$(codigo PATCH "$API/auth/yo" "$ASPIRANTE" '{"nombre":"Ana Maria","rol":"ADMIN"}')"
+
+echo "== Biblioteca de medios =="
+# La firma de subida es lo unico que la fase 9 agrega a la API. Sin claves de
+# Cloudinary responde "habilitada: false", que no es un error: es un despliegue
+# que trabaja registrando archivos ya alojados. Por eso se comprueba el permiso
+# (401 sin sesion) y no un codigo de error.
+revisar "permiso de subida sin sesion" 401   "$(codigo GET "$API/medios/subida")"
+revisar "permiso de subida como aspirante" 403   "$(codigo GET "$API/medios/subida" "$ASPIRANTE")"
+revisar "permiso de subida como admin" 200   "$(codigo GET "$API/medios/subida" "$ADMIN")"
+
+# Un archivo necesita descripcion: el modelo no acepta imagenes sin texto
+# alternativo y el DTO lo exige antes de llegar a la base.
+revisar "registrar sin texto alternativo" 400   "$(codigo POST "$API/medios" "$ADMIN" '{"url":"https://example.com/foto.jpg","tipo":"IMAGEN"}')"
+revisar "registrar con url invalida" 400   "$(codigo POST "$API/medios" "$ADMIN" '{"url":"no-es-una-url","tipo":"IMAGEN","alt":"Una foto de prueba"}')"
+revisar "registrar un archivo alojado" 201   "$(codigo POST "$API/medios" "$ADMIN" '{"url":"https://example.com/prueba-de-humo.jpg","tipo":"IMAGEN","alt":"Archivo de la prueba de humo","ancho":800,"alto":600}')"
+MEDIO_ID="$(leer id)"
+revisar "borrar el archivo que nadie usa" 204   "$(codigo DELETE "$API/medios/$MEDIO_ID" "$ADMIN")"
+
+# Un archivo en uso no se borra: dejaria una galeria o una portada apuntando al
+# vacio. El primero del listado es una foto real, que esta en una galeria.
+codigo GET "$API/medios" "$ADMIN" > /dev/null
+EN_USO="$(leer datos.0.id)"
+revisar "borrar un archivo en uso" 400   "$(codigo DELETE "$API/medios/$EN_USO" "$ADMIN")"
 
 echo "== Limite de peticiones =="
 for _ in 1 2 3 4 5 6; do

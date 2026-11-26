@@ -1,15 +1,25 @@
 /**
- * Datos placeholder para desarrollo. El contenido real lo carga el programa
+ * Datos de arranque para desarrollo. El contenido real lo carga el programa
  * desde el panel administrativo (Fase 11 del plan).
  *
  * Es idempotente: se puede correr varias veces sin duplicar. Los medios se
  * identifican por `publicId`, los contenidos por `slug` y la configuracion por
  * `clave`, asi que cada corrida actualiza en vez de insertar de nuevo.
  *
- * Las imagenes apuntan a los SVG de `apps/web/public/placeholders`: son rutas
- * relativas servidas por la web, no archivos subidos. Cuando la Fase 9 monte
- * Cloudinary y la Fase 11 cargue las fotos reales, estas filas se reemplazan.
+ * Las imagenes son de dos clases y conviene no confundirlas:
+ *
+ * - **Fotos reales del programa**, las que entrego la direccion. Salen de
+ *   `medios-reales.json`, que escribe `pnpm medios:preparar` a partir de los
+ *   originales. Los textos y las medidas de ahi son ciertos.
+ * - **Placeholders**, los SVG de `apps/web/public/placeholders`. Quedan solo
+ *   donde todavia no hay foto real: portadas de novedades y de eventos.
+ *
+ * Lo que acompana a las fotos reales —el cargo de cada graduado, su empresa—
+ * sigue siendo provisional y se marca como tal: una foto real no vuelve cierto
+ * el texto que tiene al lado.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { hash } from '@node-rs/argon2';
 import {
   EstadoContenido,
@@ -113,17 +123,43 @@ const CONFIGURACION = [
 ];
 
 /**
- * Medios provisionales. `publicId` hace de llave estable y `alt` es obligatorio
- * en el modelo, asi que incluso los placeholders llevan texto alternativo.
+ * Fotos reales, tal como las dejo `pnpm medios:preparar`.
+ *
+ * Se leen del archivo en vez de importarlo para no activar
+ * `resolveJsonModule` en el tsconfig de la API por un solo uso del seed.
  */
-const MEDIOS = [
+type MedioReal = {
+  publicId: string;
+  url: string;
+  tipo: 'IMAGEN' | 'VIDEO';
+  alt: string;
+  credito: string | null;
+  ancho: number;
+  alto: number;
+  bytes: number;
+  tags: string[];
+};
+
+const MEDIOS_REALES = JSON.parse(
+  readFileSync(path.join(__dirname, 'medios-reales.json'), 'utf8'),
+) as MedioReal[];
+
+/**
+ * Placeholders que quedan.
+ *
+ * Solo donde no hay foto real: las portadas de novedades y de eventos. Galeria
+ * y graduados ya se sirven de `MEDIOS_REALES`.
+ */
+const PLACEHOLDERS = [
   ...[1, 2, 3].map((n) => ({
     publicId: `placeholder/novedad-${n}`,
     url: `/placeholders/novedad-${n}.svg`,
     tipo: TipoMedio.IMAGEN,
     alt: 'Imagen provisional con una composición geométrica en los colores de la Universidad Icesi',
+    credito: null,
     ancho: 1200,
     alto: 675,
+    bytes: null,
     tags: ['placeholder', 'novedad'],
   })),
   ...[1, 2, 3].map((n) => ({
@@ -131,28 +167,36 @@ const MEDIOS = [
     url: `/placeholders/evento-${n}.svg`,
     tipo: TipoMedio.IMAGEN,
     alt: 'Imagen provisional de evento con una composición geométrica en los colores de la Universidad',
+    credito: null,
     ancho: 1200,
     alto: 675,
+    bytes: null,
     tags: ['placeholder', 'evento'],
   })),
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
-    publicId: `placeholder/galeria-${n}`,
-    url: `/placeholders/galeria-${n}.svg`,
-    tipo: TipoMedio.IMAGEN,
-    alt: 'Imagen provisional de la galería del programa',
-    ancho: 1200,
-    alto: 900,
-    tags: ['placeholder', 'galeria'],
+];
+
+/** `publicId` hace de llave estable y `alt` nunca va vacio, ni en un placeholder. */
+const MEDIOS = [
+  ...PLACEHOLDERS,
+  ...MEDIOS_REALES.map((medio) => ({
+    ...medio,
+    tipo: medio.tipo === 'VIDEO' ? TipoMedio.VIDEO : TipoMedio.IMAGEN,
   })),
-  ...[1, 2, 3, 4].map((n) => ({
-    publicId: `placeholder/graduado-${n}`,
-    url: `/placeholders/graduado-${n}.svg`,
-    tipo: TipoMedio.IMAGEN,
-    alt: 'Retrato provisional de un graduado del programa',
-    ancho: 800,
-    alto: 800,
-    tags: ['placeholder', 'graduado'],
-  })),
+];
+
+/**
+ * Lo que dejo de usarse al entrar las fotos reales.
+ *
+ * Sin esto, una base de desarrollo sembrada antes se queda con las galerias
+ * inventadas y los retratos genericos al lado de los de verdad. Borrar el
+ * medio arrastra su item de galeria (cascada) y deja en nulo la foto del
+ * graduado que lo usara.
+ */
+const PREFIJOS_DE_MEDIO_RETIRADOS = ['placeholder/galeria-', 'placeholder/graduado-'];
+const GALERIAS_RETIRADAS = [
+  'laboratorios-y-espacios',
+  'proyectos-de-estudiantes',
+  'vida-del-programa',
 ];
 
 const AVISO_PROVISIONAL =
@@ -351,72 +395,144 @@ const EVENTOS = [
   },
 ];
 
+/**
+ * Galerias con las fotos que entrego el programa.
+ *
+ * La de Madrid esta escrita aunque sus fotos todavia no se puedan preparar:
+ * los originales son HEIC y libvips no trae el decodificador de HEVC. En
+ * cuanto lleguen los JPG, `pnpm medios:preparar` los deja listos y esta
+ * galeria se llena sola. Mientras tanto, `sembrarGalerias` la salta, porque
+ * una galeria vacia en el sitio publico es peor que no tenerla.
+ */
 const GALERIAS = [
   {
-    slug: 'laboratorios-y-espacios',
-    titulo: 'Laboratorios y espacios',
+    slug: 'mision-academica-argentina-2024',
+    titulo: 'Misión académica a Argentina',
     descripcion:
-      'Los espacios donde se dictan los cursos del programa: cómputo, redes y trabajo en equipo.',
+      'Visitas a AWS, al centro de datos de IPLAN, a Datalytics y al Instituto Tecnológico de Buenos Aires.',
     orden: 1,
-    items: ['placeholder/galeria-1', 'placeholder/galeria-2', 'placeholder/galeria-3'],
+    items: [
+      'programa/misiones/argentina-2024-aws',
+      'programa/misiones/argentina-2024-itba',
+      'programa/misiones/argentina-2024-datalytics',
+      'programa/misiones/argentina-2024-datacenter-iplan',
+    ],
   },
   {
-    slug: 'proyectos-de-estudiantes',
-    titulo: 'Proyectos de estudiantes',
-    descripcion: 'Trabajos finales de curso y proyectos de grado del último año.',
+    slug: 'mision-academica-madrid-2025',
+    titulo: 'Misión académica a Madrid',
+    descripcion: 'Visitas al BBVA y a la Universidad Politécnica de Madrid.',
     orden: 2,
-    items: ['placeholder/galeria-4', 'placeholder/galeria-5', 'placeholder/galeria-6'],
+    items: [
+      'programa/misiones/madrid-2025-ciudad',
+      'programa/misiones/madrid-2025-bbva',
+      'programa/misiones/madrid-2025-upm',
+      'programa/misiones/madrid-2025-upm-2',
+    ],
   },
   {
-    slug: 'vida-del-programa',
-    titulo: 'Vida del programa',
-    descripcion: 'Actividades, salidas académicas y encuentros con egresados.',
+    slug: 'maraton-nacional-de-programacion',
+    titulo: 'Maratón Nacional de Programación',
+    descripcion:
+      'Los equipos del programa en la maratón que organizan ACIS y REDIS, clasificatoria de la International Collegiate Programming Contest.',
     orden: 3,
-    items: ['placeholder/galeria-7', 'placeholder/galeria-8', 'placeholder/galeria-9'],
+    items: [
+      'programa/maratones/maraton-2026-equipo-verde',
+      'programa/maratones/maraton-2026-equipo-naranja',
+      'programa/maratones/maraton-2026-equipo-morado',
+    ],
+  },
+  {
+    slug: 'premios-y-reconocimientos',
+    titulo: 'Premios y reconocimientos',
+    descripcion: 'Distinciones que han recibido estudiantes del programa en concursos externos.',
+    orden: 4,
+    items: ['programa/premiaciones/huawei-ict-competition'],
   },
 ];
 
+/**
+ * Graduados con foto real.
+ *
+ * El nombre y el retrato son los que entrego la direccion del programa. El
+ * cargo, la empresa y el testimonio no: nadie los entrego, y escribirlos aqui
+ * seria inventar la trayectoria de una persona real. Van marcados con
+ * `CARGO_PENDIENTE` para que quien abra el panel vea exactamente que falta,
+ * en vez de encontrarse un dato plausible y darlo por bueno.
+ */
+const CARGO_PENDIENTE = 'Cargo por confirmar';
+const EMPRESA_PENDIENTE = 'Empresa por confirmar';
+
 const GRADUADOS = [
   {
-    nombre: 'Nombre Apellido',
-    cargo: 'Ingeniera de software',
-    empresa: 'Empresa de tecnología',
-    pais: 'Colombia',
-    testimonio:
-      'Testimonio provisional. El programa recogerá los testimonios reales de sus egresados.',
+    nombre: 'Grace Lewis',
+    cargo: CARGO_PENDIENTE,
+    empresa: EMPRESA_PENDIENTE,
+    pais: null,
+    testimonio: null,
     destacado: true,
     orden: 1,
-    medio: 'placeholder/graduado-1',
+    medio: 'programa/graduados/grace-lewis',
   },
   {
-    nombre: 'Nombre Apellido',
-    cargo: 'Científico de datos',
-    empresa: 'Banco nacional',
-    pais: 'Colombia',
-    testimonio: 'Testimonio provisional.',
+    nombre: 'Ana María Arango',
+    cargo: CARGO_PENDIENTE,
+    empresa: EMPRESA_PENDIENTE,
+    pais: null,
+    testimonio: null,
     destacado: true,
     orden: 2,
-    medio: 'placeholder/graduado-2',
+    medio: 'programa/graduados/ana-maria-arango',
   },
   {
-    nombre: 'Nombre Apellido',
-    cargo: 'Líder de producto',
-    empresa: 'Startup regional',
-    pais: 'México',
+    nombre: 'Diana Torres',
+    cargo: CARGO_PENDIENTE,
+    empresa: EMPRESA_PENDIENTE,
+    pais: null,
     testimonio: null,
     destacado: false,
     orden: 3,
-    medio: 'placeholder/graduado-3',
+    medio: 'programa/graduados/diana-torres',
   },
   {
-    nombre: 'Nombre Apellido',
-    cargo: 'Consultora en analítica',
-    empresa: 'Consultora internacional',
-    pais: 'España',
+    nombre: 'Luis Miguel Paz',
+    cargo: CARGO_PENDIENTE,
+    empresa: EMPRESA_PENDIENTE,
+    pais: null,
     testimonio: null,
     destacado: false,
     orden: 4,
-    medio: 'placeholder/graduado-4',
+    medio: 'programa/graduados/luis-miguel-paz',
+  },
+  {
+    nombre: 'Miguel González',
+    cargo: CARGO_PENDIENTE,
+    empresa: EMPRESA_PENDIENTE,
+    pais: null,
+    testimonio: null,
+    destacado: false,
+    orden: 5,
+    medio: 'programa/graduados/miguel-gonzalez',
+  },
+  {
+    nombre: 'Nelson Quiñones',
+    cargo: CARGO_PENDIENTE,
+    empresa: EMPRESA_PENDIENTE,
+    pais: null,
+    testimonio: null,
+    destacado: false,
+    orden: 6,
+    medio: 'programa/graduados/nelson-quinones',
+  },
+  {
+    nombre: 'Sebastián Santamaría',
+    cargo: CARGO_PENDIENTE,
+    empresa: EMPRESA_PENDIENTE,
+    pais: null,
+    testimonio: null,
+    destacado: false,
+    orden: 7,
+    medio: 'programa/graduados/sebastian-santamaria',
   },
 ];
 
@@ -565,14 +681,45 @@ async function sembrarMedios(creadoPorId: string | null): Promise<Map<string, st
   for (const medio of MEDIOS) {
     const fila = await prisma.medio.upsert({
       where: { publicId: medio.publicId },
-      update: { url: medio.url, alt: medio.alt, tags: medio.tags },
+      update: {
+        url: medio.url,
+        alt: medio.alt,
+        credito: medio.credito,
+        ancho: medio.ancho,
+        alto: medio.alto,
+        bytes: medio.bytes,
+        tags: medio.tags,
+      },
       create: { ...medio, creadoPorId },
     });
     mapa.set(medio.publicId, fila.id);
   }
 
-  console.log(`Medios: ${MEDIOS.length}`);
+  console.log(`Medios: ${MEDIOS.length} (${MEDIOS_REALES.length} fotos reales)`);
   return mapa;
+}
+
+/**
+ * Quita lo que las fotos reales reemplazaron.
+ *
+ * Corre antes de sembrar para que una base sembrada con la version anterior
+ * quede igual que una recien creada. Las galerias se borran por slug y se
+ * llevan sus items; los medios, por prefijo de `publicId`.
+ */
+async function retirarPlaceholders(): Promise<void> {
+  const galerias = await prisma.galeria.deleteMany({
+    where: { slug: { in: GALERIAS_RETIRADAS } },
+  });
+
+  const medios = await prisma.medio.deleteMany({
+    where: {
+      OR: PREFIJOS_DE_MEDIO_RETIRADOS.map((prefijo) => ({ publicId: { startsWith: prefijo } })),
+    },
+  });
+
+  if (galerias.count > 0 || medios.count > 0) {
+    console.log(`Retirados: ${galerias.count} galería(s) y ${medios.count} medio(s) provisionales`);
+  }
 }
 
 async function sembrarNovedades(medios: Map<string, string>, autorId: string | null) {
@@ -621,7 +768,20 @@ async function sembrarEventos(medios: Map<string, string>) {
 }
 
 async function sembrarGalerias(medios: Map<string, string>) {
+  let sembradas = 0;
+
   for (const galeria of GALERIAS) {
+    const disponibles = galeria.items.filter((publicId) => medios.has(publicId));
+
+    // Una galeria sin ninguna foto preparada no se crea: en el sitio seria un
+    // enlace a una pagina en blanco. Entra sola cuando lleguen sus originales.
+    if (disponibles.length === 0) {
+      console.log(`Galería "${galeria.slug}": sin fotos preparadas, se omite`);
+      continue;
+    }
+
+    sembradas += 1;
+
     const fila = await prisma.galeria.upsert({
       where: { slug: galeria.slug },
       update: {
@@ -639,9 +799,8 @@ async function sembrarGalerias(medios: Map<string, string>) {
       },
     });
 
-    for (const [indice, publicId] of galeria.items.entries()) {
-      const medioId = medios.get(publicId);
-      if (!medioId) continue;
+    for (const [indice, publicId] of disponibles.entries()) {
+      const medioId = medios.get(publicId)!;
 
       // La llave unica es (galeriaId, medioId): reordenar no duplica items.
       await prisma.itemGaleria.upsert({
@@ -651,7 +810,7 @@ async function sembrarGalerias(medios: Map<string, string>) {
       });
     }
   }
-  console.log(`Galerías: ${GALERIAS.length}`);
+  console.log(`Galerías: ${sembradas} de ${GALERIAS.length}`);
 }
 
 /**
@@ -703,6 +862,8 @@ async function main(): Promise<void> {
     });
   }
   console.log(`Trayectorias: ${TRAYECTORIAS.length}`);
+
+  await retirarPlaceholders();
 
   const medios = await sembrarMedios(adminId);
   await sembrarNovedades(medios, adminId);
