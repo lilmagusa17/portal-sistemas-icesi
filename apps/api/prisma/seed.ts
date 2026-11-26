@@ -28,6 +28,7 @@ import {
   PrismaClient,
   Rol,
   TipoMedio,
+  type Prisma,
 } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -77,7 +78,13 @@ async function crearAdministrador(): Promise<string | null> {
   return creado.id;
 }
 
-const CONFIGURACION = [
+const CONFIGURACION: {
+  clave: string;
+  descripcion: string;
+  valor: Prisma.InputJsonValue;
+  /** El seed la crea vacia pero no la vuelve a escribir: ver `notificaciones`. */
+  soloCrear?: boolean;
+}[] = [
   {
     clave: 'contacto',
     descripcion: 'Datos de contacto que se muestran en el pie y en la página de contacto',
@@ -119,6 +126,16 @@ const CONFIGURACION = [
       mensajeCierre:
         'Las inscripciones para esta convocatoria están cerradas. Escríbenos y te avisamos cuando abra la siguiente.',
     },
+  },
+  {
+    clave: 'notificaciones',
+    descripcion: 'Correos del programa que reciben los avisos del sitio',
+    // Vacía a propósito: las direcciones del director y de la asistente las
+    // escribe el programa en Ajustes, no las inventa el seed. Y por eso mismo
+    // el seed no la vuelve a escribir: correrlo otra vez no puede borrar los
+    // correos a los que se está avisando.
+    valor: { registrosEventos: [] },
+    soloCrear: true,
   },
 ];
 
@@ -844,10 +861,10 @@ async function sembrarGraduados(medios: Map<string, string>) {
 async function main(): Promise<void> {
   const adminId = await crearAdministrador();
 
-  for (const item of CONFIGURACION) {
+  for (const { soloCrear, ...item } of CONFIGURACION) {
     await prisma.configuracion.upsert({
       where: { clave: item.clave },
-      update: { valor: item.valor, descripcion: item.descripcion },
+      update: soloCrear ? {} : { valor: item.valor, descripcion: item.descripcion },
       create: item,
     });
   }

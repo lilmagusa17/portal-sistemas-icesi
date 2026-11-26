@@ -14,9 +14,24 @@ export class ConfiguracionController {
 
   @Get()
   @Publico()
-  @ApiOperation({ summary: 'Todos los ajustes del sitio' })
+  @ApiOperation({ summary: 'Ajustes publicos del sitio' })
   listar() {
     return this.configuracion.listar();
+  }
+
+  /**
+   * Ajustes que no salen por la ruta abierta.
+   *
+   * Va antes de `:clave` a proposito: Nest resuelve las rutas en el orden en
+   * que se declaran, y declarado despues lo atraparia el comodin y quedaria
+   * publico.
+   */
+  @Get('privados')
+  @Roles(Rol.ADMIN)
+  @ApiCookieAuth('acceso')
+  @ApiOperation({ summary: 'Ajustes con datos de personas (solo administrador)' })
+  listarPrivados() {
+    return this.configuracion.listarPrivadas();
   }
 
   @Get(':clave')

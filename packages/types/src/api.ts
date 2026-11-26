@@ -189,11 +189,24 @@ export type RecursoEstudiante = {
   descripcion?: string;
 };
 
+/**
+ * Correos del programa que reciben los avisos del sitio.
+ *
+ * No sale por el endpoint publico de configuracion: son direcciones de
+ * personas —el director, la asistente— y no datos del programa como la
+ * direccion del edificio. El panel la pide por su propia ruta.
+ */
+export type NotificacionesSitio = {
+  /** Reciben un aviso cada vez que alguien se registra a un evento. */
+  registrosEventos?: string[];
+};
+
 export type AjustesSitio = {
   contacto?: ContactoSitio;
   redes?: RedesSitio;
   programa?: DatosPrograma;
   recursos?: RecursoEstudiante[];
+  notificaciones?: NotificacionesSitio;
 };
 
 export const NOMBRE_MODALIDAD: Record<Modalidad, string> = {

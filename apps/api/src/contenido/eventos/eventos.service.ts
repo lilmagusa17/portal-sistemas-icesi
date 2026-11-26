@@ -6,6 +6,7 @@ import type { UsuarioAutenticado } from '../../comun/tipos/usuario-autenticado';
 import { CorreoService } from '../../correo/correo.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ContenidoService } from '../base/contenido.service';
+import { ConfiguracionService } from '../configuracion/configuracion.service';
 import type { ActualizarEventoDto, CrearEventoDto, RegistrarseEventoDto } from './eventos.dto';
 
 const INCLUIR = {
@@ -27,6 +28,7 @@ export class EventosService extends ContenidoService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly correo: CorreoService,
+    private readonly configuracion: ConfiguracionService,
     auditoria: AuditoriaService,
   ) {
     super(prismaService.evento, auditoria, {
@@ -207,6 +209,35 @@ export class EventosService extends ContenidoService {
       } catch (error) {
         this.logger.error(`No se pudo confirmar el registro a ${evento.slug}`, error as Error);
       }
+    }
+
+    // Aviso al programa, aparte del acuse a quien se registro: son dos correos
+    // distintos y que falle uno no tiene por que tumbar el otro. A quien le
+    // llega sale de los ajustes, no de una direccion escrita aqui.
+    try {
+      const correos = await this.configuracion.correosDeAviso();
+      if (correos.length > 0) {
+        const registros = await this.prismaService.registroEvento.count({
+          where: { eventoId: evento.id },
+        });
+
+        await this.correo.enviarAvisoDeRegistro(
+          correos,
+          {
+            titulo: evento.titulo,
+            slug: evento.slug,
+            cuando: CUANDO.format(evento.inicioEn),
+            registros,
+          },
+          {
+            nombre: usuario?.nombre ?? dto.nombre?.trim() ?? 'Sin nombre',
+            email: destinatario ?? 'Sin correo',
+            telefono: usuario ? null : (dto.telefono?.trim() ?? null),
+          },
+        );
+      }
+    } catch (error) {
+      this.logger.error(`No se pudo avisar del registro a ${evento.slug}`, error as Error);
     }
 
     return registro;

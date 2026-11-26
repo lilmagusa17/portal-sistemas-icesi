@@ -193,6 +193,21 @@ codigo GET "$API/medios" "$ADMIN" > /dev/null
 EN_USO="$(leer datos.0.id)"
 revisar "borrar un archivo en uso" 400   "$(codigo DELETE "$API/medios/$EN_USO" "$ADMIN")"
 
+echo "== Avisos de registro =="
+# Los correos a los que se avisa viven en configuracion, que es publica: el pie
+# de pagina la pide sin sesion. La clave `notificaciones` es la excepcion y esto
+# comprueba justamente eso, que no se escapa por ninguna de las dos rutas
+# abiertas. Aqui no se escribe nada: un valor de prueba quedaria recibiendo
+# avisos de verdad en la base de quien corra el script.
+codigo GET "$API/configuracion" > /dev/null
+revisar "el listado publico no trae notificaciones" "" "$(leer notificaciones)"
+revisar "la clave privada no existe para el publico" 404   "$(codigo GET "$API/configuracion/notificaciones")"
+revisar "una clave publica si se lee" 200 "$(codigo GET "$API/configuracion/contacto")"
+revisar "ajustes privados sin sesion" 401 "$(codigo GET "$API/configuracion/privados")"
+revisar "ajustes privados como aspirante" 403   "$(codigo GET "$API/configuracion/privados" "$ASPIRANTE")"
+revisar "ajustes privados como admin" 200   "$(codigo GET "$API/configuracion/privados" "$ADMIN")"
+revisar "escribir notificaciones como aspirante" 403   "$(codigo PUT "$API/configuracion/notificaciones" "$ASPIRANTE" '{"valor":{"registrosEventos":["intruso@correo.com"]}}')"
+
 echo "== Limite de peticiones =="
 for _ in 1 2 3 4 5 6; do
   ULTIMO="$(codigo POST "$API/auth/ingreso" "" '{"email":"nadie@correo.com","password":"loQueSea2026"}')"

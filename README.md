@@ -98,6 +98,11 @@ Reglas que el código hace cumplir:
   invitación desde el panel y la contraseña la define quien recibe la invitación.
 - Sin `RESEND_API_KEY`, los correos de verificación, recuperación e invitación se escriben en
   el log del servidor con su enlace.
+- Cuando alguien se registra a un evento salen dos correos: el acuse a quien se registró y un
+  aviso al programa. A quién le llega se define en `/admin/ajustes` → "Avisos por correo", en
+  la clave de configuración `notificaciones`, que por tener direcciones de personas no sale
+  por el listado público de `/configuracion` sino por `/configuracion/privados`, solo para
+  administrador.
 
 El administrador inicial lo crea el seed con `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`
 (ver `apps/api/.env.example`). Cambia esa contraseña después del primer ingreso.

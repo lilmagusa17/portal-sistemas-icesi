@@ -198,6 +198,7 @@ cabecera y las redirecciones.
 | Puerto 3000 o 3001 ocupado | Cerrar el proceso anterior, o `PORT=3002 pnpm --filter @plataforma/api dev` |
 | El sitio público se ve vacío pero no cae | Es a propósito: si la API no responde, los listados se dibujan vacíos y el sitio sigue en pie |
 | No llega un correo de verificación | Normal sin `RESEND_API_KEY`: el enlace está en el log de la API |
+| Nadie del programa recibe el aviso de un registro | Los correos se escriben en `/admin/ajustes` → "Avisos por correo". Vacío significa que no se avisa a nadie |
 | Prisma se queja de tipos tras cambiar el esquema | `pnpm --filter @plataforma/api prisma:generate` |
 | Quiero empezar de cero | `pnpm db:down`, `docker volume rm plataformasistemas_postgres_data`, y de nuevo desde el paso 3 (**borra todo**) |
 

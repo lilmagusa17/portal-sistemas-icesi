@@ -45,6 +45,23 @@ function marcada(datos: FormData, campo: string): boolean {
 }
 
 /**
+ * Campo de varias lineas leido como lista, sin vacias ni repetidas.
+ *
+ * Una lista corta de correos se escribe mas rapido en un area de texto que en
+ * un editor de filas con su boton de agregar y de quitar.
+ */
+function lineas(datos: FormData, campo: string): string[] {
+  const filas = texto(datos, campo)
+    .split('\n')
+    .map((linea) => linea.trim().toLowerCase())
+    .filter(Boolean);
+
+  return [...new Set(filas)];
+}
+
+const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
  * Campo numerico opcional del cuerpo.
  *
  * Omitirlo y mandarlo vacio no son lo mismo para la API: los DTO validan el
@@ -537,8 +554,19 @@ export async function guardarAjustes(
   _anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
-  // Tres claves de configuracion en un solo formulario: para quien administra
-  // son "los datos del programa" y separarlos en tres pantallas no ayuda.
+  // Los correos de los avisos se revisan antes de guardar nada: un correo mal
+  // escrito aqui no se nota: nadie recibe el aviso y nada falla a la vista.
+  const avisosRegistros = lineas(datos, 'avisosRegistros');
+  const malEscritos = avisosRegistros.filter((correo) => !ES_CORREO.test(correo));
+  if (malEscritos.length > 0) {
+    return {
+      errores: [`Esto no parece un correo: ${malEscritos.join(', ')}`],
+      listo: null,
+    };
+  }
+
+  // Cuatro claves de configuracion en un solo formulario: para quien administra
+  // son "los datos del programa" y separarlos en cuatro pantallas no ayuda.
   const peticiones = [
     {
       clave: 'contacto',
@@ -571,6 +599,11 @@ export async function guardarAjustes(
         acreditacion: texto(datos, 'acreditacion'),
         facultad: texto(datos, 'facultad'),
       },
+    },
+    {
+      clave: 'notificaciones',
+      descripcion: 'Correos del programa que reciben los avisos del sitio',
+      valor: { registrosEventos: avisosRegistros },
     },
   ];
 

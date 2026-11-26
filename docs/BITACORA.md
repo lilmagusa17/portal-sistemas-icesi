@@ -467,3 +467,54 @@ montar sin un video real que subtitular; galería con desplazamiento infinito, c
    "Premios y reconocimientos" para no afirmar ninguno de los dos.
 4. Autorización de uso de imagen de las personas que aparecen, si el programa no la tiene ya.
 5. Fotos para las portadas de novedades y eventos, que siguen con los SVG provisionales.
+
+---
+
+## Aviso de registro a eventos (fuera de fase)
+
+**Objetivo:** que cuando alguien se inscriba a una actividad se enteren el director del
+programa y la asistente, y que a quién le llega se decida desde el panel y no en el código.
+
+### Qué quedó
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Clave `notificaciones` | Configuración | Guarda los correos que reciben el aviso de un registro |
+| Claves privadas | `ConfiguracionService` | `notificaciones` no sale por `GET /configuracion` ni por `GET /configuracion/:clave` |
+| `GET /configuracion/privados` | API | Las claves privadas, solo para administrador |
+| `enviarAvisoDeRegistro` | `CorreoService` | El aviso al programa, con los datos de quien se registró y cuántos registros van |
+| Sección "Avisos por correo" | `/admin/ajustes` | Un correo por línea; vacío significa que no se avisa a nadie |
+
+| Decisión | Por qué |
+|---|---|
+| Los correos van en configuración y no en el `.env` | Quien atiende los eventos cambia, y cambiarlo no puede exigir un despliegue. La asistente del programa lo edita en Ajustes |
+| Una lista y no dos campos fijos | Hoy son el director y la asistente, pero "director" y "asistente" no son el dato: el dato es a quién hay que avisarle. Una lista no hay que tocarla cuando entra un tercero o sale uno |
+| `notificaciones` no sale por la ruta pública | El resto de la configuración la pide el sitio sin sesión en cada página. Estas son direcciones de personas, no la dirección del edificio |
+| La clave privada responde 404 y no 403 en la ruta abierta | "Existe pero no te la doy" ya cuenta algo de lo que guarda el programa. Desde afuera, esa clave simplemente no está |
+| `/privados` va declarado antes de `/:clave` | Nest resuelve las rutas en el orden en que se declaran: después del comodín, la ruta de administrador quedaría pública |
+| El panel lee dos rutas y las junta en un formulario | Para quien administra es "los datos del sitio", una pantalla. Lo que no se puede juntar es el endpoint abierto con el que tiene datos de personas |
+| El aviso va aparte del acuse a quien se registró | Son dos correos distintos y que falle uno no tiene por qué tumbar el otro. Ninguno de los dos tumba el registro, que ya quedó guardado |
+| Un correo mal escrito se avisa al guardar, pero el envío además filtra | La pantalla avisa a tiempo; el servicio no se confía, porque el valor también se puede escribir por la API. Lo que no es un correo se descarta al mandar, en vez de reventar un registro |
+| La lista vacía no es un error | Es el estado de arranque y una forma válida de operar. El seed la crea vacía porque las direcciones las pone el programa, no el código |
+| El seed no vuelve a escribir esta clave | Correr `pnpm db:seed` otra vez no puede borrar los correos a los que se está avisando |
+| La plantilla del correo escapa lo que recibe | El nombre lo escribe quien se registra en un formulario abierto y el aviso lo abre alguien del programa. Un nombre con HTML dentro llegaría como HTML. Se escapa en la plantilla y no en cada quien la llama, para que ninguna pantalla futura lo olvide |
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint` y `pnpm typecheck` (4 proyectos) en verde.
+- `GET /configuracion` sin sesión no trae `notificaciones`; `GET /configuracion/notificaciones`
+  responde 404 y `GET /configuracion/contacto`, 200.
+- `GET /configuracion/privados`: 401 sin sesión, 403 como aspirante, 200 como administrador.
+  Escribir la clave como aspirante responde 403.
+- `bash apps/api/scripts/probar-auth.sh`: 86 comprobaciones, todas en verde, con la sección
+  nueva "Avisos de registro".
+- Registro de un invitado a un evento con dos correos configurados: llegan dos mensajes, el
+  acuse a quien se registró y el aviso al programa con nombre, correo, teléfono y el total de
+  registros.
+- Con la lista `["Director.Prueba@…", "no-es-un-correo", "director.prueba@…", "", 42,
+  "asistente.prueba@…"]` el aviso sale a dos direcciones: en minúscula, sin repetir y sin lo
+  que no es un correo.
+- Con la lista vacía no sale ningún aviso y el acuse a quien se registró sí.
+- `/admin/ajustes` dibuja la sección "Avisos por correo" con los correos guardados.
+- Un nombre con `<script>` y un correo con comillas salen del HTML del aviso escapados
+  (`&lt;script&gt;`, `&quot;`).

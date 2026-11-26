@@ -2,7 +2,7 @@
 
 import type { AjustesSitio } from '@plataforma/types';
 import { useActionState } from 'react';
-import { Boton, Campo } from '@plataforma/ui';
+import { AreaTexto, Boton, Campo } from '@plataforma/ui';
 import { guardarAjustes } from '../../acciones/panel';
 import { ESTADO_INICIAL_PANEL } from '../../acciones/estados';
 import { MensajesPanel } from './mensajes';
@@ -10,9 +10,10 @@ import { MensajesPanel } from './mensajes';
 /**
  * Datos del programa y del sitio.
  *
- * Son tres claves de configuracion (`contacto`, `redes`, `programa`) en un solo
- * formulario: para quien administra es "la ficha del programa" y partirlo en
- * tres pantallas solo reflejaria como quedo guardado en la base.
+ * Son cuatro claves de configuracion (`contacto`, `redes`, `programa` y
+ * `notificaciones`) en un solo formulario: para quien administra es "la ficha
+ * del programa" y partirlo en cuatro pantallas solo reflejaria como quedo
+ * guardado en la base.
  *
  * Todo esto lo lee el pie del sitio y la pagina del programa, que nunca lanzan
  * si falta un dato: dejar un campo vacio es una opcion valida, no un error.
@@ -121,6 +122,21 @@ export function FormularioAjustes({ ajustes }: { ajustes: AjustesSitio }) {
             defaultValue={ajustes.programa?.facultad ?? ''}
           />
         </div>
+      </fieldset>
+
+      <fieldset className="border-borde flex flex-col gap-5 border-t p-0 pt-6">
+        <legend className="text-titulo-4 mb-2 font-bold">Avisos por correo</legend>
+        <AreaTexto
+          etiqueta="Registros a eventos"
+          name="avisosRegistros"
+          rows={3}
+          ayuda="Un correo por línea. Cada vez que alguien se registra a una actividad, estas direcciones reciben el aviso con sus datos. Vacío significa que no se avisa a nadie."
+          placeholder={'director@icesi.edu.co\nasistente@icesi.edu.co'}
+          defaultValue={(ajustes.notificaciones?.registrosEventos ?? []).join('\n')}
+        />
+        <p className="text-menor text-texto-suave -mt-2">
+          Estas direcciones no se publican en el sitio: solo las ve quien administra.
+        </p>
       </fieldset>
 
       <div className="border-borde flex flex-wrap items-center gap-3 border-t pt-6">
