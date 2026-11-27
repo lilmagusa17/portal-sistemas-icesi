@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { cn, IconoCerrar, IconoMenu, variantesBoton } from '@plataforma/ui';
-import { NAVEGACION, NOMBRE_PROGRAMA, NOMBRE_UNIVERSIDAD } from '../lib/rutas';
+import { NAVEGACION } from '../lib/rutas';
 import { EnlaceSesion } from './enlace-sesion';
 
 /**
@@ -30,11 +30,13 @@ export function Cabecera() {
   return (
     <header className="border-borde bg-blanco/90 sticky top-0 z-50 border-b backdrop-blur">
       <div className="mx-auto flex h-18 w-full max-w-6xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/"
-          className="group flex shrink-0 items-center gap-3"
-          aria-label={`${NOMBRE_PROGRAMA}, ${NOMBRE_UNIVERSIDAD}`}
-        >
+        {/*
+          Sin `aria-label`: el nombre accesible sale del texto que se ve, que
+          ya dice "Icesi Ingeniería de Sistemas". Una etiqueta que diga otra
+          cosa —aunque sea mas completa— deja a quien maneja la pagina por voz
+          sin poder nombrar el enlace que tiene delante.
+        */}
+        <Link href="/" className="group flex shrink-0 items-center gap-3">
           {/* Marca tipografica provisional: el logotipo oficial entra en la Fase 11. */}
           <span className="text-titulo-4 text-azul leading-none font-extrabold tracking-tight">
             Icesi

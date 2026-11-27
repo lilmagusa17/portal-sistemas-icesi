@@ -20,7 +20,14 @@ codigo() { # metodo url [cookiejar] [body]
   local metodo="$1" url="$2" jar="${3:-}" body="${4:-}"
   local args=(-s -o "$DIR/salida.json" -w '%{http_code}' -X "$metodo" "$url")
   [ -n "$jar" ] && args+=(-b "$jar" -c "$jar")
-  [ -n "$body" ] && args+=(-H 'Content-Type: application/json' -d "$body")
+  # El cuerpo va por archivo y no en la linea de comandos: en Git Bash sobre
+  # Windows, lo que se le pasa como argumento a curl.exe se reescribe a la
+  # pagina de codigos del sistema, y una tilde llega rota. Con --data-binary
+  # viajan los bytes tal cual, que es lo unico que vale para UTF-8.
+  if [ -n "$body" ]; then
+    printf '%s' "$body" > "$DIR/cuerpo.json"
+    args+=(-H 'Content-Type: application/json; charset=utf-8' --data-binary "@$DIR/cuerpo.json")
+  fi
   curl "${args[@]}"
 }
 

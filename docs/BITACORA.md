@@ -518,3 +518,93 @@ programa y la asistente, y que a quién le llega se decida desde el panel y no e
 - `/admin/ajustes` dibuja la sección "Avisos por correo" con los correos guardados.
 - Un nombre con `<script>` y un correo con comillas salen del HTML del aviso escapados
   (`&lt;script&gt;`, `&quot;`).
+
+---
+
+## Fase 10 — Endurecimiento y despliegue
+
+**Objetivo:** que el sitio aguante estar publicado: cabeceras de seguridad, origen verificado
+en las mutaciones, accesibilidad sin fallas detectables, un presupuesto de rendimiento, pruebas
+de extremo a extremo sobre los tres flujos que no se pueden romper, reporte de errores y
+respaldo diario de la base.
+
+### Qué quedó
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| CSP con `nonce` por petición | `apps/web/middleware.ts`, `lib/cabeceras.ts` | Un script sin el `nonce` de esa respuesta no corre, aunque alguien lo logre inyectar |
+| Cabeceras fijas (HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`) | `apps/web/next.config.ts` | Van en toda respuesta, archivos estáticos incluidos |
+| `OrigenGuard` | `apps/api/src/comun/guardias` | Una mutación con `Origin` ajeno se rechaza: la defensa de CSRF que falta junto a `SameSite=Lax` |
+| `ErroresFiltro` | `apps/api/src/comun/filtros` | Traduce los errores conocidos de Prisma (P2002, P2003, P2025) y reporta a Sentry solo los 5xx |
+| `instrumentacion.ts` | `apps/api/src` | Arranca Sentry si hay `SENTRY_DSN`, y recorta del evento el cuerpo, las cookies y el usuario |
+| Validación de entorno de producción | `apps/api/src/config/env.validation.ts` | Con `NODE_ENV=production` la API no arranca con cookies inseguras, web en `http` o la contraseña de ejemplo del seed |
+| 57 pruebas unitarias | `apps/api/src/**/*.spec.ts` | Autenticación, roles, origen, entorno, configuración privada y el filtro de errores |
+| 25 pruebas de extremo a extremo | `e2e/` | Inscripción, publicar una novedad, ingreso por rol y accesibilidad de las nueve páginas públicas |
+| `pnpm presupuesto` | `lighthouserc.json` | Lighthouse ×3 sobre tres páginas, con umbrales |
+| `scripts/respaldo-base.sh` | Repositorio | Un volcado por día, borra los de más de dos semanas, copia fuera del servidor si se configura |
+| Trabajo `e2e` en CI | `.github/workflows/ci.yml` | Siembra la base, instala Chromium y corre Playwright; guarda el informe si algo falla |
+| `docs/DESPLIEGUE.md` | Documentación | Variables de entorno de las dos aplicaciones, primer despliegue, HSTS, respaldos y presupuesto |
+
+| Decisión | Por qué |
+|---|---|
+| El `nonce` se escribe en la petición reenviada y no solo en la respuesta | Next firma sus propios `script` con el `nonce` que lee de la petición. Poniéndolo solo en la respuesta, la política bloquearía los scripts del propio framework |
+| `strict-dynamic` en vez de una lista de dominios | Los archivos de Next cambian de nombre en cada compilación. Una lista de rutas habría que actualizarla en cada despliegue y se volvería permisiva por descuido |
+| HSTS con `max-age` de dos años y `preload` | Es la configuración que sirve de algo. Queda escrito en `DESPLIEGUE.md` que es irreversible para quien ya visitó el sitio, porque eso sí hay que saberlo antes |
+| El origen se verifica en un guardia global y no en cada controlador | Es una regla de toda mutación. En cada controlador, el que se agregue mañana nace sin ella |
+| Sin `Origin` la petición pasa | Lo mandan los navegadores en las mutaciones; no lo manda `curl` ni el script de humo. Rechazar lo que no lo trae rompería las herramientas sin cerrar nada: un navegador no puede omitirlo |
+| Un solo filtro global, con el orden escrito dentro | Nest elige un filtro por excepción. Con un filtro general y otro para Prisma, cuál gana depende del orden de registro, que no se ve al leer el código |
+| A Sentry solo van los 5xx | Un 400 o un 403 son el sistema funcionando. Mandarlos convertiría el tablero de errores en un registro de accesos y taparía las fallas de verdad |
+| El evento a Sentry se recorta en `beforeSend` | El cuerpo de una inscripción lleva nombre, correo, teléfono y documento. Se recorta a mano y no con una opción del SDK porque el nombre de esa opción cambió entre versiones mayores; recortar el evento, no |
+| La validación extra del entorno corre solo con `NODE_ENV=production` | Los valores por omisión son lo que hace que `pnpm dev` arranque sin configurar nada. El problema no es que existan, es que suban a producción |
+| Los tres *smoke tests* corren contra la aplicación compilada, no contra `pnpm dev` | Lo que se prueba es lo que se despliega. La compilación de producción tiene CSP sin `unsafe-eval`, caché de listados y Componentes de Servidor de verdad |
+| Se compila en `.next-e2e` y se sirve en 3010/3011 | Compilar encima de un servidor de desarrollo corriendo lo deja servir archivos a medio escribir, y los puertos propios permiten correr las pruebas sin apagar `pnpm dev` |
+| La contraseña del administrador la leen las pruebas de `apps/api/.env` | Es el mismo archivo que usa el seed. Una segunda copia del secreto en el repositorio, o exportarla a mano antes de correr, son dos formas de que se desincronice |
+| La nota de rendimiento es aviso y los tiempos también; accesibilidad, SEO, `CLS` y peso son error | Lighthouse simula un teléfono con la CPU cuatro veces más lenta, así que **multiplica por cuatro cualquier carga de la máquina que mide**: en este portátil, sirviendo la app y la base, la misma página dio 68 y 95 sin cambiar una línea. Lo que no depende de la máquina sí falla la verificación |
+| El respaldo escribe primero a un archivo temporal | Si `pg_dump` se corta a mitad, el respaldo de ayer sigue entero y no queda un archivo de hoy que parece bueno y no lo es |
+| Formato propio de Postgres (`-Fc`) y no SQL plano | Pesa menos, se restaura con `pg_restore` y permite sacar una sola tabla sin leer el resto |
+| El trabajo que despliega no se escribió todavía | Depende de qué proveedor se elija: son sus credenciales y su forma de publicar. Lo que ya corre en CI es todo lo que tiene que pasar antes de desplegar |
+
+### Fallas que encontró la fase
+
+Lo que las pruebas y la revisión destaparon, y que no se habría visto a ojo:
+
+| Falla | Causa | Arreglo |
+|---|---|---|
+| Crear una novedad o un evento sin portada fallaba con "Internal server error" | El panel manda `portadaId` vacío al elegir "Sin imagen" y la API usaba `?? null`: una cadena vacía no es nula, así que viajaba vacía y violaba la llave foránea | `\|\| null` al crear, como ya estaba al editar |
+| Cualquier error de datos salía como 500 | No había ningún manejo de los errores de Prisma | `ErroresFiltro` |
+| Todo botón primario era negro sobre azul (3,82:1) | `tailwind-merge` no sabía que `text-blanco` es color y `text-menor` es tamaño, y descartaba el primero | Grupos de clases propios en `packages/ui/src/lib/cn.ts` |
+| Fechas y etiquetas a 3,69:1 | El token `texto-tenue` era demasiado claro | Oscurecido a 5,33:1 y el mínimo del verificador subido a 4,5 |
+| La insignia de modalidad, blanco sobre morado (4,37:1) | El morado del programa no da contraste con blanco a ese tamaño | Texto negro (4,80:1) y fila nueva en el verificador de contraste |
+| El logo de la cabecera se anunciaba distinto de lo que se lee | Un `aria-label` que no contenía el texto visible | Se quitó: el texto visible es el nombre accesible |
+| `/contacto` tenía una lista de definiciones inválida | Dos niveles de `div` entre la lista y sus términos | Una fila de retícula por dato |
+| Los datos de contacto se guardaron como "Correo electr?nico" | El script de humo mandaba el JSON con `curl -d` y Git Bash reescribe los argumentos a la página de códigos del sistema | `--data-binary` con un archivo y `charset=utf-8`; los datos de desarrollo se repararon |
+| La prueba de publicar una novedad pasaba un paso que debía fallar | El patrón de la URL esperada también casaba con la del propio formulario, `/admin/novedades/nueva` | El patrón ahora excluye `nueva` |
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint` y `pnpm typecheck` (4 proyectos) en verde.
+- `pnpm --filter @plataforma/api test`: 57 pruebas, 7 suites, todas en verde.
+- `pnpm e2e`: 25 pruebas en verde contra la compilación de producción.
+- `axe` no reporta ninguna falla en las nueve páginas públicas; ninguna desborda a 375 px y
+  todas tienen un solo `h1`.
+- `pnpm --filter @plataforma/ui contraste`: todas las combinaciones pasan 4,5:1.
+- `pnpm presupuesto`: accesibilidad 100 en las tres páginas, buenas prácticas 92–96, SEO
+  92–100, `CLS` 0. Sin simulación, sobre la compilación de producción: nota 99, `LCP` 820 ms,
+  `TBT` 130 ms, evaluación de JavaScript 25 ms, 103 kB de JavaScript compartido.
+- CSP: la galería abre, el visor funciona y la consola no reporta nada bloqueado, en
+  desarrollo y en producción. En producción no aparece `unsafe-eval`.
+- `scripts/respaldo-base.sh` contra la base de desarrollo: volcado de 72 kB, restaurado en una
+  base nueva con `pg_restore` y verificado contando filas (23 novedades).
+- La API arranca sin `SENTRY_DSN` y no reporta a ninguna parte.
+
+### Pendiente, y por qué no se hizo aquí
+
+1. **El despliegue.** Falta elegir proveedor y tener el dominio; son cuentas del programa.
+   Mientras no haya proveedor no se puede escribir el trabajo de CI que publica.
+2. **Medir el rendimiento donde importa.** Los umbrales de tiempo son avisos hasta que
+   `lighthouserc.json` apunte al sitio publicado.
+3. **Los formularios del panel pierden lo escrito si falla el guardado.** React 19 reinicia el
+   formulario al terminar la acción, así que un error borra el título y el resumen que la
+   persona acababa de escribir. Pasa en todas las pantallas de edición del panel y arreglarlo
+   bien es devolver los valores en el estado de la acción: es su propio cambio, no un remiendo
+   de esta fase.

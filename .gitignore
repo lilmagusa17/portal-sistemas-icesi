@@ -42,3 +42,10 @@ test-results/
 # cache
 .turbo/
 .eslintcache
+
+# Compilaciones de prueba de Next (ver NEXT_DIST_DIR en apps/web/next.config.ts)
+.next-*/
+
+# Informes de Lighthouse (ver lighthouserc.json)
+.lighthouse/
+.lighthouseci/

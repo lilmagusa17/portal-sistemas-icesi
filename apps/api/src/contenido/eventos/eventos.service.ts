@@ -92,7 +92,9 @@ export class EventosService extends ContenidoService {
         modalidad: dto.modalidad ?? Modalidad.PRESENCIAL,
         cupo: dto.cupo ?? null,
         enlaceExterno: dto.enlaceExterno ?? null,
-        portadaId: dto.portadaId ?? null,
+        // `|| null` y no `?? null`: el panel manda el campo vacio cuando se
+        // elige "Sin imagen", y una cadena vacia no es ninguna fila de medio.
+        portadaId: dto.portadaId || null,
         visibilidad: dto.visibilidad ?? Visibilidad.PUBLICA,
       },
       actor.id,

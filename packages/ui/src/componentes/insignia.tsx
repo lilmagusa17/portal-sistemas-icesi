@@ -14,7 +14,7 @@ const variantes = cva(
     variants: {
       tono: {
         azul: 'bg-azul text-blanco',
-        morado: 'bg-morado text-blanco',
+        morado: 'bg-morado text-negro',
         verde: 'bg-verde text-negro',
         amarillo: 'bg-amarillo text-negro',
         naranja: 'bg-naranja text-negro',

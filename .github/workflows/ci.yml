@@ -77,3 +77,73 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  e2e:
+    name: Pruebas de extremo a extremo
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: plataforma
+          POSTGRES_PASSWORD: plataforma_dev
+          POSTGRES_DB: plataforma_sistemas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U plataforma -d plataforma_sistemas"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://plataforma:plataforma_dev@localhost:5432/plataforma_sistemas?schema=public
+      JWT_ACCESS_SECRET: valor-de-prueba-para-ci-0001
+      JWT_REFRESH_SECRET: valor-de-prueba-para-ci-0002
+      # Las pruebas entran al panel con esta cuenta. No es un secreto: la base
+      # se crea y se tira dentro del mismo trabajo.
+      SEED_ADMIN_PASSWORD: ClaveDePruebasCI2026
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Instalar el navegador de Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Generar cliente de Prisma
+        run: pnpm --filter @plataforma/api prisma:generate
+
+      - name: Aplicar migraciones
+        run: pnpm --filter @plataforma/api prisma:deploy
+
+      # Las pruebas leen contenido publicado y entran con un rol: sin los datos
+      # de ejemplo no hay novedad que listar ni cuenta con la que ingresar.
+      - name: Sembrar datos de ejemplo
+        run: pnpm db:seed
+
+      - name: Compilar los paquetes compartidos
+        run: pnpm --filter "./packages/*" build
+
+      - name: Pruebas de extremo a extremo
+        run: pnpm e2e
+
+      - name: Guardar el informe cuando algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-informe
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
