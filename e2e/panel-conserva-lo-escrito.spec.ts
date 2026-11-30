@@ -53,12 +53,35 @@ test('el panel conserva lo escrito cuando el guardado falla', async ({ page }) =
   await expect(page.getByLabel('Título para buscadores')).toHaveValue(seo);
   await expect(page.getByLabel('Párrafo')).toHaveValue(cuerpo);
 
-  // Un segundo intento igual de fallido tampoco lo pierde: la `key` de los
-  // campos tiene que cambiar en cada intento, no solo en el primero.
-  await page.getByRole('button', { name: 'Crear página' }).click();
+  // Un segundo intento tampoco lo pierde: la `key` de los campos tiene que
+  // cambiar en cada intento, no solo en el primero.
+  //
+  // Se corrige el texto antes de reintentar, y se espera la respuesta de la
+  // accion. Con los mismos valores no se probaria nada: la alerta del primer
+  // fallo ya esta en pantalla y los campos ya traen ese texto, asi que las
+  // comprobaciones pasarian antes de que el segundo intento terminara, incluso
+  // si vaciara los campos.
+  const corregido = `${titulo} (corregido)`;
+  await page.getByLabel('Título', { exact: true }).fill(corregido);
+
+  // El boton es el marcador de que el intento termino: se deshabilita mientras
+  // la accion viaja y vuelve a habilitarse en el mismo pintado que trae el
+  // estado nuevo, el que reinicia el formulario. Esperar solo la respuesta no
+  // bastaria: cuando llega, React todavia no ha vuelto a pintar.
+  const guardar = page.getByRole('button', { name: /Crear página|Guardando/ });
+
+  const segundoIntento = page.waitForResponse(
+    (respuesta) =>
+      respuesta.request().method() === 'POST' && respuesta.url().includes('/admin/paginas/nueva'),
+  );
+  await guardar.click();
+  await segundoIntento;
+  await expect(guardar).toBeEnabled();
+
   await expect(page.getByText('No pudimos guardar')).toBeVisible();
-  await expect(page.getByLabel('Título', { exact: true })).toHaveValue(titulo);
+  await expect(page.getByLabel('Título', { exact: true })).toHaveValue(corregido);
   await expect(page.getByLabel('Resumen')).toHaveValue(resumen);
+  await expect(page.getByLabel('Párrafo')).toHaveValue(cuerpo);
 });
 
 /**
