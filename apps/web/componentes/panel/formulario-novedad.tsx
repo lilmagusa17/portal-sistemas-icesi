@@ -20,6 +20,13 @@ import { Selector, SelectorMedio } from './selector';
  * El estado (borrador o publicado) no se edita aqui: tiene su propio endpoint y
  * sus botones en el listado y en la cabecera de la pantalla. Guardar un texto y
  * publicarlo son dos decisiones distintas.
+ *
+ * Cada campo lleva `key={intento}`: cuando el guardado falla, la accion
+ * devuelve lo enviado y la `key` nueva remonta el campo para que lo pinte. Un
+ * campo sin controlar ignora un `defaultValue` nuevo una vez montado, asi que
+ * sin remontarlo se quedaria vacio. La `key` va campo por campo y no en el
+ * `<form>` a proposito: el editor de bloques guarda el cuerpo en su propio
+ * estado y remontarlo seria borrar justo lo que se quiere salvar.
  */
 export function FormularioNovedad({
   novedad,
@@ -31,6 +38,7 @@ export function FormularioNovedad({
   medios: MedioAdmin[];
 }) {
   const [estado, accion, enviando] = useActionState(guardarNovedad, ESTADO_INICIAL_PANEL);
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-6">
@@ -39,15 +47,17 @@ export function FormularioNovedad({
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`titulo-${intento}`}
         etiqueta="Título"
         name="titulo"
         required
         minLength={3}
         maxLength={160}
-        defaultValue={novedad?.titulo ?? ''}
+        defaultValue={estado.valores?.['titulo'] ?? novedad?.titulo ?? ''}
       />
 
       <AreaTexto
+        key={`resumen-${intento}`}
         etiqueta="Resumen"
         name="resumen"
         required
@@ -55,15 +65,20 @@ export function FormularioNovedad({
         maxLength={400}
         rows={3}
         ayuda="Es lo que se lee en los listados y lo que usan los buscadores. Entre 10 y 400 caracteres."
-        defaultValue={novedad?.resumen ?? ''}
+        defaultValue={estado.valores?.['resumen'] ?? novedad?.resumen ?? ''}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <SelectorMedio medios={medios} valorInicial={novedad?.portadaId} />
+        <SelectorMedio
+          key={`portadaId-${intento}`}
+          medios={medios}
+          valorInicial={estado.valores?.['portadaId'] ?? novedad?.portadaId}
+        />
         <Selector
+          key={`visibilidad-${intento}`}
           etiqueta="Visibilidad"
           name="visibilidad"
-          valorInicial={novedad?.visibilidad ?? 'PUBLICA'}
+          valorInicial={estado.valores?.['visibilidad'] ?? novedad?.visibilidad ?? 'PUBLICA'}
           ayuda="Interna significa que solo la ve el portal del estudiante."
           opciones={[
             { valor: 'PUBLICA', etiqueta: 'Pública' },

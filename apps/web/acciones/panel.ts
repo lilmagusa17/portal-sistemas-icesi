@@ -78,6 +78,53 @@ function fallo(respuesta: Respuesta, respaldo: string): EstadoPanel {
 const GUARDADO: EstadoPanel = { errores: [], listo: 'Cambios guardados.' };
 
 /**
+ * Campos que no se devuelven en el estado.
+ *
+ * `id` lo pinta la pantalla desde el contenido que esta editando, y `bloques`,
+ * `esquema` y `recursos` son los documentos JSON que arman los editores: esos
+ * ya conservan lo escrito en su propio estado del navegador y devolverlos
+ * seria cargar el estado con kilobytes de texto para nada.
+ */
+const CAMPOS_NO_DEVUELTOS = new Set(['id', 'bloques', 'esquema', 'recursos']);
+
+/**
+ * Nombres de campo que nunca viajan de vuelta.
+ *
+ * Es una lista por nombre y no por formulario porque lo que hay que impedir es
+ * que un campo nuevo con una contrasena acabe en el estado sin que nadie se de
+ * cuenta. El formulario de contrasena y el de ingreso, de todas formas, no
+ * pasan por aqui.
+ */
+const ES_SECRETO = /password|contrase/i;
+
+/**
+ * Devuelve el estado con lo que la persona acababa de escribir.
+ *
+ * React reinicia el formulario cuando la accion termina, tambien cuando
+ * devolvio errores: los campos sin controlar vuelven a su `defaultValue` y
+ * quien administra se queda con la alerta "No pudimos guardar" sobre un
+ * formulario vacio. Devolver lo enviado es lo que permite volver a pintarlo.
+ *
+ * Solo se adjunta cuando hay errores. Un guardado que sale bien se comporta
+ * como siempre: redirige a la ficha o muestra "Cambios guardados" sobre los
+ * datos que la pantalla acaba de volver a leer.
+ */
+function recordar(anterior: EstadoPanel, datos: FormData, estado: EstadoPanel): EstadoPanel {
+  if (estado.errores.length === 0) return estado;
+
+  const valores: Record<string, string> = {};
+  for (const [campo, valor] of datos.entries()) {
+    if (typeof valor !== 'string') continue;
+    if (CAMPOS_NO_DEVUELTOS.has(campo) || ES_SECRETO.test(campo)) continue;
+    // Sin `trim`: se devuelve tal cual se escribio, que es lo que la persona
+    // espera ver de vuelta en el campo.
+    valores[campo] = valor;
+  }
+
+  return { ...estado, valores, intento: (anterior.intento ?? 0) + 1 };
+}
+
+/**
  * Obliga a volver a pintar las pantallas del panel.
  *
  * Se invalida `/admin` entero y no una ruta suelta porque el dato que cambio
@@ -92,10 +139,11 @@ function refrescarPanel(): void {
  * Novedades
  * ------------------------------------------------------------------ */
 
-export async function guardarNovedad(
-  _anterior: EstadoPanel,
-  datos: FormData,
-): Promise<EstadoPanel> {
+export async function guardarNovedad(anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirNovedad(datos));
+}
+
+async function escribirNovedad(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
   const bloques = documento(datos, 'bloques');
   if (!bloques)
@@ -127,7 +175,11 @@ export async function guardarNovedad(
  * Eventos
  * ------------------------------------------------------------------ */
 
-export async function guardarEvento(_anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+export async function guardarEvento(anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirEvento(datos));
+}
+
+async function escribirEvento(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
   const bloques = documento(datos, 'bloques');
   if (!bloques)
@@ -176,7 +228,11 @@ export async function guardarEvento(_anterior: EstadoPanel, datos: FormData): Pr
  * Paginas
  * ------------------------------------------------------------------ */
 
-export async function guardarPagina(_anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+export async function guardarPagina(anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirPagina(datos));
+}
+
+async function escribirPagina(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
   const bloques = documento(datos, 'bloques');
   if (!bloques)
@@ -207,10 +263,11 @@ export async function guardarPagina(_anterior: EstadoPanel, datos: FormData): Pr
  * Galerias
  * ------------------------------------------------------------------ */
 
-export async function guardarGaleria(
-  _anterior: EstadoPanel,
-  datos: FormData,
-): Promise<EstadoPanel> {
+export async function guardarGaleria(anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirGaleria(datos));
+}
+
+async function escribirGaleria(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
 
   const cuerpo = {
@@ -232,9 +289,13 @@ export async function guardarGaleria(
 }
 
 export async function agregarItemGaleria(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirItemGaleria(datos));
+}
+
+async function escribirItemGaleria(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
   const medioId = texto(datos, 'medioId');
   if (!id || !medioId) return { errores: ['Elige un archivo de la biblioteca'], listo: null };
@@ -269,9 +330,13 @@ export async function quitarItemGaleria(datos: FormData): Promise<void> {
  * ------------------------------------------------------------------ */
 
 export async function guardarGraduado(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirGraduado(datos));
+}
+
+async function escribirGraduado(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
 
   const cuerpo = {
@@ -299,9 +364,13 @@ export async function guardarGraduado(
 }
 
 export async function guardarTrayectoria(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirTrayectoria(datos));
+}
+
+async function escribirTrayectoria(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
 
   const cuerpo = {
@@ -405,9 +474,13 @@ export async function guardarInscripcion(
  * ------------------------------------------------------------------ */
 
 export async function publicarCuestionario(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirCuestionario(datos));
+}
+
+async function escribirCuestionario(datos: FormData): Promise<EstadoPanel> {
   const crudo = texto(datos, 'esquema');
 
   let esquema: unknown;
@@ -437,9 +510,13 @@ export async function publicarCuestionario(
 }
 
 export async function guardarConvocatoria(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirConvocatoria(datos));
+}
+
+async function escribirConvocatoria(datos: FormData): Promise<EstadoPanel> {
   const respuesta = await llamarApi('/configuracion/inscripciones', {
     metodo: 'PUT',
     cuerpo: {
@@ -519,10 +596,11 @@ export async function guardarRecursos(
   return GUARDADO;
 }
 
-export async function guardarAjustes(
-  _anterior: EstadoPanel,
-  datos: FormData,
-): Promise<EstadoPanel> {
+export async function guardarAjustes(anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirAjustes(datos));
+}
+
+async function escribirAjustes(datos: FormData): Promise<EstadoPanel> {
   // Tres claves de configuracion en un solo formulario: para quien administra
   // son "los datos del programa" y separarlos en tres pantallas no ayuda.
   const peticiones = [

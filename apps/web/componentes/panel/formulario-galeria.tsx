@@ -11,6 +11,9 @@ import { SelectorMedio } from './selector';
 /** Datos de la galeria. Los archivos que la componen se manejan abajo. */
 export function FormularioGaleria({ galeria }: { galeria?: GaleriaAdmin }) {
   const [estado, accion, enviando] = useActionState(guardarGaleria, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-6">
@@ -19,29 +22,32 @@ export function FormularioGaleria({ galeria }: { galeria?: GaleriaAdmin }) {
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`titulo-${intento}`}
         etiqueta="Título"
         name="titulo"
         required
         minLength={3}
         maxLength={160}
-        defaultValue={galeria?.titulo ?? ''}
+        defaultValue={estado.valores?.['titulo'] ?? galeria?.titulo ?? ''}
       />
 
       <AreaTexto
+        key={`descripcion-${intento}`}
         etiqueta="Descripción"
         name="descripcion"
         maxLength={400}
         rows={3}
-        defaultValue={galeria?.descripcion ?? ''}
+        defaultValue={estado.valores?.['descripcion'] ?? galeria?.descripcion ?? ''}
       />
 
       <Campo
+        key={`orden-${intento}`}
         etiqueta="Orden"
         name="orden"
         type="number"
         min={0}
         ayuda="Las galerías se muestran de menor a mayor."
-        defaultValue={galeria?.orden ?? 0}
+        defaultValue={estado.valores?.['orden'] ?? galeria?.orden ?? 0}
       />
 
       <div className="border-borde flex flex-wrap items-center gap-3 border-t pt-5">
@@ -67,6 +73,9 @@ export function FormularioItemGaleria({
   medios: MedioAdmin[];
 }) {
   const [estado, accion, enviando] = useActionState(agregarItemGaleria, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-5">
@@ -74,14 +83,41 @@ export function FormularioItemGaleria({
 
       <MensajesPanel estado={estado} />
 
-      <SelectorMedio medios={medios} name="medioId" etiqueta="Archivo" />
+      <SelectorMedio
+        key={`medioId-${intento}`}
+        medios={medios}
+        name="medioId"
+        etiqueta="Archivo"
+        valorInicial={estado.valores?.['medioId'] ?? ''}
+      />
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Campo etiqueta="Título del archivo" name="titulo" maxLength={160} ayuda="Opcional." />
-        <Campo etiqueta="Orden" name="orden" type="number" min={0} defaultValue={0} />
+        <Campo
+          key={`titulo-${intento}`}
+          etiqueta="Título del archivo"
+          name="titulo"
+          maxLength={160}
+          ayuda="Opcional."
+          defaultValue={estado.valores?.['titulo'] ?? ''}
+        />
+        <Campo
+          key={`orden-${intento}`}
+          etiqueta="Orden"
+          name="orden"
+          type="number"
+          min={0}
+          defaultValue={estado.valores?.['orden'] ?? 0}
+        />
       </div>
 
-      <AreaTexto etiqueta="Descripción" name="descripcion" maxLength={400} rows={2} />
+      <AreaTexto
+        key={`descripcion-${intento}`}
+        etiqueta="Descripción"
+        name="descripcion"
+        maxLength={400}
+        rows={2}
+        defaultValue={estado.valores?.['descripcion'] ?? ''}
+      />
 
       <Boton type="submit" variante="secundario" disabled={enviando}>
         {enviando ? 'Agregando…' : 'Agregar a la galería'}

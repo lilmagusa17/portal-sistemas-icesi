@@ -17,6 +17,9 @@ export function FormularioGraduado({
   medios: MedioAdmin[];
 }) {
   const [estado, accion, enviando] = useActionState(guardarGraduado, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-6">
@@ -25,72 +28,88 @@ export function FormularioGraduado({
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`nombre-${intento}`}
         etiqueta="Nombre"
         name="nombre"
         required
         minLength={3}
         maxLength={120}
-        defaultValue={graduado?.nombre ?? ''}
+        defaultValue={estado.valores?.['nombre'] ?? graduado?.nombre ?? ''}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo
+          key={`cargo-${intento}`}
           etiqueta="Cargo"
           name="cargo"
           required
           maxLength={120}
-          defaultValue={graduado?.cargo ?? ''}
+          defaultValue={estado.valores?.['cargo'] ?? graduado?.cargo ?? ''}
         />
         <Campo
+          key={`empresa-${intento}`}
           etiqueta="Empresa"
           name="empresa"
           required
           maxLength={120}
-          defaultValue={graduado?.empresa ?? ''}
+          defaultValue={estado.valores?.['empresa'] ?? graduado?.empresa ?? ''}
         />
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Campo etiqueta="País" name="pais" maxLength={80} defaultValue={graduado?.pais ?? ''} />
         <Campo
+          key={`pais-${intento}`}
+          etiqueta="País"
+          name="pais"
+          maxLength={80}
+          defaultValue={estado.valores?.['pais'] ?? graduado?.pais ?? ''}
+        />
+        <Campo
+          key={`enlacePerfil-${intento}`}
           etiqueta="Perfil público"
           name="enlacePerfil"
           type="url"
           maxLength={400}
           ayuda="LinkedIn o similar. Opcional."
-          defaultValue={graduado?.enlacePerfil ?? ''}
+          defaultValue={estado.valores?.['enlacePerfil'] ?? graduado?.enlacePerfil ?? ''}
         />
       </div>
 
       <AreaTexto
+        key={`testimonio-${intento}`}
         etiqueta="Testimonio"
         name="testimonio"
         maxLength={600}
         rows={4}
         ayuda="Hasta 600 caracteres. Es la cita que acompaña el perfil."
-        defaultValue={graduado?.testimonio ?? ''}
+        defaultValue={estado.valores?.['testimonio'] ?? graduado?.testimonio ?? ''}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <SelectorMedio
+          key={`fotoId-${intento}`}
           medios={medios}
           name="fotoId"
           etiqueta="Foto"
-          valorInicial={graduado?.fotoId}
+          valorInicial={estado.valores?.['fotoId'] ?? graduado?.fotoId}
         />
         <Campo
+          key={`orden-${intento}`}
           etiqueta="Orden"
           name="orden"
           type="number"
           min={0}
-          defaultValue={graduado?.orden ?? 0}
+          defaultValue={estado.valores?.['orden'] ?? graduado?.orden ?? 0}
         />
       </div>
 
       <Casilla
+        key={`destacado-${intento}`}
         name="destacado"
         value="si"
-        defaultChecked={graduado?.destacado ?? false}
+        defaultChecked={
+          estado.valores ? estado.valores['destacado'] === 'si' : (graduado?.destacado ?? false)
+        }
         etiqueta="Destacado"
         ayuda="Los destacados son los que aparecen en la portada."
       />

@@ -76,6 +76,9 @@ export function EditorCuestionario({
   const base = useId();
   const contador = useRef(0);
   const [estado, accion, enviando] = useActionState(publicarCuestionario, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   const [filas, setFilas] = useState<FilaPaso[]>(() =>
     pasos.map((paso, indicePaso) => ({
@@ -187,19 +190,21 @@ export function EditorCuestionario({
       </Alerta>
 
       <Campo
+        key={`titulo-${intento}`}
         etiqueta="Título del cuestionario"
         name="titulo"
         required
         maxLength={160}
-        defaultValue={titulo}
+        defaultValue={estado.valores?.['titulo'] ?? titulo}
       />
       <AreaTexto
+        key={`descripcion-${intento}`}
         etiqueta="Descripción"
         name="descripcion"
         maxLength={400}
         rows={2}
         ayuda="Se muestra arriba del formulario, en el sitio."
-        defaultValue={descripcion ?? ''}
+        defaultValue={estado.valores?.['descripcion'] ?? descripcion ?? ''}
       />
 
       <ol className="flex flex-col gap-6">
@@ -420,34 +425,40 @@ export function FormularioConvocatoria({
   mensajeCierre: string | null;
 }) {
   const [estado, accion, enviando] = useActionState(guardarConvocatoria, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-5">
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`convocatoria-${intento}`}
         etiqueta="Convocatoria"
         name="convocatoria"
         required
         maxLength={20}
         ayuda="Por ejemplo 2027-1. Una persona solo puede inscribirse una vez por convocatoria."
-        defaultValue={convocatoria}
+        defaultValue={estado.valores?.['convocatoria'] ?? convocatoria}
       />
 
       <Casilla
+        key={`abierta-${intento}`}
         name="abierta"
         value="si"
-        defaultChecked={abierta}
+        defaultChecked={estado.valores ? estado.valores['abierta'] === 'si' : abierta}
         etiqueta="Inscripciones abiertas"
         ayuda="Si se desmarca, el sitio deja de aceptar envíos y muestra el mensaje de abajo."
       />
 
       <AreaTexto
+        key={`mensajeCierre-${intento}`}
         etiqueta="Mensaje de cierre"
         name="mensajeCierre"
         rows={3}
         maxLength={400}
-        defaultValue={mensajeCierre ?? ''}
+        defaultValue={estado.valores?.['mensajeCierre'] ?? mensajeCierre ?? ''}
       />
 
       <Boton type="submit" variante="secundario" disabled={enviando}>

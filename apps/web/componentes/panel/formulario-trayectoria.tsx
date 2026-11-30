@@ -18,6 +18,9 @@ export function FormularioTrayectoria({
   medios: MedioAdmin[];
 }) {
   const [estado, accion, enviando] = useActionState(guardarTrayectoria, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-6">
@@ -26,18 +29,20 @@ export function FormularioTrayectoria({
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`nombre-${intento}`}
         etiqueta="Nombre"
         name="nombre"
         required
         minLength={3}
         maxLength={160}
-        defaultValue={trayectoria?.nombre ?? ''}
+        defaultValue={estado.valores?.['nombre'] ?? trayectoria?.nombre ?? ''}
       />
 
       <Selector
+        key={`tipo-${intento}`}
         etiqueta="Tipo"
         name="tipo"
-        valorInicial={trayectoria?.tipo ?? 'RUTA_CERTIFICABLE'}
+        valorInicial={estado.valores?.['tipo'] ?? trayectoria?.tipo ?? 'RUTA_CERTIFICABLE'}
         opciones={TIPOS_TRAYECTORIA.map((tipo) => ({
           valor: tipo,
           etiqueta: NOMBRE_TIPO_TRAYECTORIA[tipo],
@@ -45,36 +50,40 @@ export function FormularioTrayectoria({
       />
 
       <AreaTexto
+        key={`descripcion-${intento}`}
         etiqueta="Descripción"
         name="descripcion"
         required
         minLength={10}
         maxLength={800}
         rows={4}
-        defaultValue={trayectoria?.descripcion ?? ''}
+        defaultValue={estado.valores?.['descripcion'] ?? trayectoria?.descripcion ?? ''}
       />
 
       <Campo
+        key={`certificacion-${intento}`}
         etiqueta="Certificación"
         name="certificacion"
         maxLength={200}
         ayuda="Opcional. Por ejemplo: certificación con empresa aliada."
-        defaultValue={trayectoria?.certificacion ?? ''}
+        defaultValue={estado.valores?.['certificacion'] ?? trayectoria?.certificacion ?? ''}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <SelectorMedio
+          key={`iconoId-${intento}`}
           medios={medios}
           name="iconoId"
           etiqueta="Ícono"
-          valorInicial={trayectoria?.iconoId}
+          valorInicial={estado.valores?.['iconoId'] ?? trayectoria?.iconoId}
         />
         <Campo
+          key={`orden-${intento}`}
           etiqueta="Orden"
           name="orden"
           type="number"
           min={0}
-          defaultValue={trayectoria?.orden ?? 0}
+          defaultValue={estado.valores?.['orden'] ?? trayectoria?.orden ?? 0}
         />
       </div>
 
