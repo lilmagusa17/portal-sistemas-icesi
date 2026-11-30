@@ -662,10 +662,11 @@ async function escribirAjustes(datos: FormData): Promise<EstadoPanel> {
  * Biblioteca de medios
  * ------------------------------------------------------------------ */
 
-export async function registrarMedio(
-  _anterior: EstadoPanel,
-  datos: FormData,
-): Promise<EstadoPanel> {
+export async function registrarMedio(anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirMedio(datos));
+}
+
+async function escribirMedio(datos: FormData): Promise<EstadoPanel> {
   const respuesta = await llamarApi('/medios', {
     metodo: 'POST',
     cuerpo: {
@@ -686,9 +687,13 @@ export async function registrarMedio(
 }
 
 export async function actualizarMedio(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirCambioDeMedio(datos));
+}
+
+async function escribirCambioDeMedio(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
   if (!id) return { errores: ['Falta el archivo'], listo: null };
 
@@ -724,10 +729,11 @@ export async function eliminarMedio(_anterior: EstadoPanel, datos: FormData): Pr
  * Personas
  * ------------------------------------------------------------------ */
 
-export async function invitarUsuario(
-  _anterior: EstadoPanel,
-  datos: FormData,
-): Promise<EstadoPanel> {
+export async function invitarUsuario(anterior: EstadoPanel, datos: FormData): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirInvitacion(datos));
+}
+
+async function escribirInvitacion(datos: FormData): Promise<EstadoPanel> {
   const respuesta = await llamarApi<{ email: string }>('/usuarios/invitaciones', {
     metodo: 'POST',
     cuerpo: {
@@ -750,9 +756,13 @@ export async function invitarUsuario(
 }
 
 export async function actualizarUsuario(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirCambioDeUsuario(datos));
+}
+
+async function escribirCambioDeUsuario(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
   if (!id) return { errores: ['Falta la persona'], listo: null };
 

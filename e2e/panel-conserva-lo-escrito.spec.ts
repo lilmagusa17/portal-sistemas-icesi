@@ -7,13 +7,17 @@ import { ingresarComoAdmin } from './ayudas';
  * React reinicia el formulario en cuanto la accion de servidor termina, tambien
  * cuando devolvio errores: los campos sin controlar vuelven a su valor inicial
  * y quien administra se queda con la alerta "No pudimos guardar" sobre un
- * formulario vacio. Esta prueba fija el arreglo —la accion devuelve lo enviado
- * y los campos se remontan con ello— porque es un defecto que no se ve en una
- * prueba unitaria: hace falta el navegador y el viaje completo al servidor.
+ * formulario vacio. Estas pruebas fijan el arreglo —la accion devuelve lo
+ * enviado y los campos se remontan con ello— porque es un defecto que no se ve
+ * en una prueba unitaria: hace falta el navegador y el viaje completo al
+ * servidor.
  *
- * El error es de verdad, no forzado: el slug `programa` ya existe en la base
- * sembrada, asi que la API responde con conflicto y no se guarda nada. Por eso
- * la prueba no deja basura que limpiar.
+ * Los dos errores son de verdad, no forzados: un slug y un correo que ya
+ * existen en la base sembrada. La API responde con conflicto, no se guarda
+ * nada y las pruebas no dejan basura que limpiar.
+ */
+/**
+ * El formulario de una pagina, con el editor de bloques al lado.
  *
  * Se revisa tambien el bloque del cuerpo, que ya se conservaba antes del
  * arreglo: el editor de bloques guarda el texto en su propio estado y
@@ -55,4 +59,42 @@ test('el panel conserva lo escrito cuando el guardado falla', async ({ page }) =
   await expect(page.getByText('No pudimos guardar')).toBeVisible();
   await expect(page.getByLabel('Título', { exact: true })).toHaveValue(titulo);
   await expect(page.getByLabel('Resumen')).toHaveValue(resumen);
+});
+
+/**
+ * La invitacion a una persona, en Personas.
+ *
+ * Es el otro extremo del panel: un formulario sin valores de origen, donde todo
+ * lo que hay en los campos lo acaba de escribir quien administra. El correo del
+ * administrador sembrado ya tiene cuenta, asi que la API responde con conflicto
+ * y no se crea nadie.
+ */
+test('la invitacion conserva lo escrito cuando la cuenta ya existe', async ({ page }) => {
+  const email = process.env['SEED_ADMIN_EMAIL'] ?? 'admin@icesi.edu.co';
+  const nombre = 'Nombre escrito en la invitación';
+  const apellido = 'Apellido que no se debe perder';
+
+  await ingresarComoAdmin(page);
+
+  await page.goto('/admin/usuarios');
+
+  // La pantalla tiene un "Rol" por cada persona del listado, asi que las
+  // busquedas van dentro del formulario de invitacion, no en la pagina.
+  const invitacion = page.locator('form', {
+    has: page.getByRole('button', { name: 'Enviar invitación' }),
+  });
+
+  await invitacion.getByLabel('Nombre', { exact: true }).fill(nombre);
+  await invitacion.getByLabel('Apellido').fill(apellido);
+  await invitacion.getByLabel('Correo').fill(email);
+  await invitacion.getByLabel('Rol').selectOption('ADMIN');
+
+  await page.getByRole('button', { name: 'Enviar invitación' }).click();
+
+  await expect(invitacion.getByText('No pudimos guardar')).toBeVisible();
+  await expect(invitacion.getByLabel('Nombre', { exact: true })).toHaveValue(nombre);
+  await expect(invitacion.getByLabel('Apellido')).toHaveValue(apellido);
+  await expect(invitacion.getByLabel('Correo')).toHaveValue(email);
+  // El rol tambien: es un `select` sin controlar y se reiniciaba igual.
+  await expect(invitacion.getByLabel('Rol')).toHaveValue('ADMIN');
 });

@@ -25,22 +25,49 @@ import { Selector } from './selector';
  */
 export function FormularioInvitacion() {
   const [estado, accion, enviando] = useActionState(invitarUsuario, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-5">
       <MensajesPanel estado={estado} />
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Campo etiqueta="Nombre" name="nombre" required minLength={2} maxLength={80} />
-        <Campo etiqueta="Apellido" name="apellido" maxLength={80} ayuda="Opcional." />
+        <Campo
+          key={`nombre-${intento}`}
+          etiqueta="Nombre"
+          name="nombre"
+          required
+          minLength={2}
+          maxLength={80}
+          defaultValue={estado.valores?.['nombre'] ?? ''}
+        />
+        <Campo
+          key={`apellido-${intento}`}
+          etiqueta="Apellido"
+          name="apellido"
+          maxLength={80}
+          ayuda="Opcional."
+          defaultValue={estado.valores?.['apellido'] ?? ''}
+        />
       </div>
 
-      <Campo etiqueta="Correo" name="email" type="email" required maxLength={180} />
+      <Campo
+        key={`email-${intento}`}
+        etiqueta="Correo"
+        name="email"
+        type="email"
+        required
+        maxLength={180}
+        defaultValue={estado.valores?.['email'] ?? ''}
+      />
 
       <Selector
+        key={`rol-${intento}`}
         etiqueta="Rol"
         name="rol"
-        valorInicial="EDITOR"
+        valorInicial={estado.valores?.['rol'] ?? 'EDITOR'}
         ayuda={ALCANCE_ROL.EDITOR}
         opciones={ROLES.map((rol) => ({ valor: rol, etiqueta: NOMBRE_ROL[rol] }))}
       />
@@ -69,6 +96,9 @@ export function FilaUsuario({ usuario, esYo }: { usuario: UsuarioAdmin; esYo: bo
     reenviarInvitacion,
     ESTADO_INICIAL_PANEL,
   );
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   if (esYo) {
     return (
@@ -88,17 +118,19 @@ export function FilaUsuario({ usuario, esYo }: { usuario: UsuarioAdmin; esYo: bo
         <input type="hidden" name="id" value={usuario.id} />
         <div className="min-w-40">
           <Selector
+            key={`rol-${intento}`}
             etiqueta="Rol"
             name="rol"
-            valorInicial={usuario.rol}
+            valorInicial={estado.valores?.['rol'] ?? usuario.rol}
             opciones={ROLES.map((rol) => ({ valor: rol, etiqueta: NOMBRE_ROL[rol] }))}
           />
         </div>
         <div className="min-w-40">
           <Selector
+            key={`estado-${intento}`}
             etiqueta="Estado"
             name="estado"
-            valorInicial={usuario.estado}
+            valorInicial={estado.valores?.['estado'] ?? usuario.estado}
             opciones={ESTADOS_USUARIO.map((valor) => ({
               valor,
               etiqueta: NOMBRE_ESTADO_USUARIO[valor],

@@ -381,15 +381,16 @@ bloques los guarda en su propio estado del navegador.
 
 `EstadoPanel` (en `apps/web/acciones/estados.ts`) lleva dos campos más: `valores`, con lo que se
 envió, e `intento`, la cuenta de intentos fallidos. Los dos los pone `recordar`, en
-`apps/web/acciones/panel.ts`, por donde ahora pasa el resultado de las diez acciones de formulario
-del panel. Cada acción quedó en dos piezas: la exportada, que envuelve, y una interna `escribir…`
-con el cuerpo de siempre, para no repetir la envoltura en cada `return` de error.
+`apps/web/acciones/panel.ts`, por donde ahora pasa el resultado de las catorce acciones de
+formulario del panel. Cada acción quedó en dos piezas: la exportada, que envuelve, y una interna
+`escribir…` con el cuerpo de siempre, para no repetir la envoltura en cada `return` de error.
 
 En los formularios, cada campo sin controlar lleva `key={`<campo>-${intento}`}` y lee
 `estado.valores?.['<campo>']` antes de su valor de origen: `formulario-novedad`,
 `formulario-evento`, `formulario-pagina`, `formulario-galeria` (sus dos formularios),
-`formulario-graduado`, `formulario-trayectoria`, `formulario-ajustes` y `editor-cuestionario` (el
-cuestionario y la convocatoria).
+`formulario-graduado`, `formulario-trayectoria`, `formulario-ajustes`, `editor-cuestionario` (el
+cuestionario y la convocatoria), `medios.tsx` (registrar un archivo y editar su texto alternativo y
+sus créditos) y `personas.tsx` (invitar, y el rol y el estado de cada persona).
 
 | Decisión | Por qué |
 |---|---|
@@ -400,17 +401,21 @@ cuestionario y la convocatoria).
 | `id`, `bloques`, `esquema` y `recursos` tampoco entran | El `id` lo pinta la pantalla desde el contenido que está editando, y los otros tres son los documentos JSON de los editores, que ya conservan lo suyo. Devolverlos sería cargar el estado con kilobytes de texto para nada |
 | `editor-recursos` no se tocó | Sus filas ya son campos controlados con `value` y `onChange` sobre estado de React: lo escrito sobrevive al fallo sin cambiar nada |
 
-**Qué no quedó:** los formularios de la biblioteca de medios (`medios.tsx`), de personas
-(`personas.tsx`) y de revisión de inscripciones tienen el mismo defecto y quedan igual. No estaban
-en el alcance de este arreglo, que es el contenido que el programa va a cargar; el mecanismo ya está
-y aplicarlo son dos líneas por campo.
+**Qué no quedó:** la revisión de inscripciones (`revision-inscripcion.tsx`) tiene el mismo defecto
+en su campo de notas internas y queda igual, porque ahí no se carga contenido del programa: se
+anota sobre lo que alguien ya envió. El mecanismo ya está y aplicarlo son dos líneas por campo.
+Tampoco pasan por `recordar` las acciones que no tienen nada que recuperar —borrar un archivo y
+reenviar una invitación, que solo mandan un `id`— ni `guardarRecursos`, cuyas filas ya son campos
+controlados.
 
 ### Verificación
 
 - `pnpm format:check`, `pnpm typecheck` (4 proyectos) y `pnpm --filter @plataforma/api test` en
   verde. `pnpm lint` limpio sobre el código del repositorio.
-- Prueba nueva de extremo a extremo, `e2e/panel-conserva-lo-escrito.spec.ts`: crea una página con el
-  slug `programa`, que ya existe en la base sembrada, así que la API responde con conflicto y no se
-  guarda nada. Comprueba que el título, el slug, el resumen, el título para buscadores y el párrafo
-  del cuerpo siguen ahí, y que un segundo intento fallido tampoco los pierde.
-- Sin el arreglo esa prueba falla con los campos vacíos, que es el defecto que se reportó.
+- Pruebas nuevas de extremo a extremo, `e2e/panel-conserva-lo-escrito.spec.ts`, las dos con un error
+  real que no guarda nada: una página con el slug `programa` y una invitación al correo del
+  administrador sembrado, que ya tiene cuenta. La primera comprueba el título, el slug, el resumen,
+  el título para buscadores y el párrafo del cuerpo, y que un segundo intento fallido tampoco los
+  pierda; la segunda, el nombre, el apellido, el correo y el rol de la invitación, que es un
+  formulario sin ningún valor de origen.
+- Sin el arreglo esas pruebas fallan con los campos vacíos, que es el defecto que se reportó.
