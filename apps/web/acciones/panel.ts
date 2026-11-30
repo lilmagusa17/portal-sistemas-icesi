@@ -450,9 +450,13 @@ export async function cambiarEstadoContenido(datos: FormData): Promise<void> {
  * ------------------------------------------------------------------ */
 
 export async function guardarInscripcion(
-  _anterior: EstadoPanel,
+  anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
+  return recordar(anterior, datos, await escribirRevision(datos));
+}
+
+async function escribirRevision(datos: FormData): Promise<EstadoPanel> {
   const id = texto(datos, 'id');
   const estado = texto(datos, 'estado');
   if (!id || !estado) return { errores: ['Falta el estado'], listo: null };

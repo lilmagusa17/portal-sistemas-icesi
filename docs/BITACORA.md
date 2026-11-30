@@ -381,7 +381,7 @@ bloques los guarda en su propio estado del navegador.
 
 `EstadoPanel` (en `apps/web/acciones/estados.ts`) lleva dos campos más: `valores`, con lo que se
 envió, e `intento`, la cuenta de intentos fallidos. Los dos los pone `recordar`, en
-`apps/web/acciones/panel.ts`, por donde ahora pasa el resultado de las catorce acciones de
+`apps/web/acciones/panel.ts`, por donde ahora pasa el resultado de las quince acciones de
 formulario del panel. Cada acción quedó en dos piezas: la exportada, que envuelve, y una interna
 `escribir…` con el cuerpo de siempre, para no repetir la envoltura en cada `return` de error.
 
@@ -390,7 +390,8 @@ En los formularios, cada campo sin controlar lleva `key={`<campo>-${intento}`}` 
 `formulario-evento`, `formulario-pagina`, `formulario-galeria` (sus dos formularios),
 `formulario-graduado`, `formulario-trayectoria`, `formulario-ajustes`, `editor-cuestionario` (el
 cuestionario y la convocatoria), `medios.tsx` (registrar un archivo y editar su texto alternativo y
-sus créditos) y `personas.tsx` (invitar, y el rol y el estado de cada persona).
+sus créditos), `personas.tsx` (invitar, y el rol y el estado de cada persona) y
+`revision-inscripcion.tsx` (el estado que ve el aspirante y las notas internas del equipo).
 
 | Decisión | Por qué |
 |---|---|
@@ -401,12 +402,9 @@ sus créditos) y `personas.tsx` (invitar, y el rol y el estado de cada persona).
 | `id`, `bloques`, `esquema` y `recursos` tampoco entran | El `id` lo pinta la pantalla desde el contenido que está editando, y los otros tres son los documentos JSON de los editores, que ya conservan lo suyo. Devolverlos sería cargar el estado con kilobytes de texto para nada |
 | `editor-recursos` no se tocó | Sus filas ya son campos controlados con `value` y `onChange` sobre estado de React: lo escrito sobrevive al fallo sin cambiar nada |
 
-**Qué no quedó:** la revisión de inscripciones (`revision-inscripcion.tsx`) tiene el mismo defecto
-en su campo de notas internas y queda igual, porque ahí no se carga contenido del programa: se
-anota sobre lo que alguien ya envió. El mecanismo ya está y aplicarlo son dos líneas por campo.
-Tampoco pasan por `recordar` las acciones que no tienen nada que recuperar —borrar un archivo y
-reenviar una invitación, que solo mandan un `id`— ni `guardarRecursos`, cuyas filas ya son campos
-controlados.
+**Qué no quedó:** no pasan por `recordar` las acciones que no tienen nada que recuperar —borrar un
+archivo y reenviar una invitación, que solo mandan un `id`— ni `guardarRecursos`, cuyas filas ya son
+campos controlados. Tampoco `cambiarMiPassword`, por lo dicho arriba.
 
 ### Verificación
 
@@ -419,3 +417,8 @@ controlados.
   pierda; la segunda, el nombre, el apellido, el correo y el rol de la invitación, que es un
   formulario sin ningún valor de origen.
 - Sin el arreglo esas pruebas fallan con los campos vacíos, que es el defecto que se reportó.
+- La revisión de inscripciones no tiene prueba propia: su formulario no deja llegar a ningún error
+  del servidor desde el navegador —el estado es un `select` con opciones válidas y las notas tienen
+  el mismo tope de 2000 caracteres en el campo y en el DTO—, así que una prueba tendría que forzar
+  el error en lugar de provocarlo. Usa el mismo `recordar` y la misma `key` que los dos formularios
+  que sí están cubiertos, uno con valores de origen y otro sin ellos.

@@ -27,6 +27,11 @@ export function RevisionInscripcion({
   notas: string | null;
 }) {
   const [estado, accion, enviando] = useActionState(guardarInscripcion, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts. Aqui pesa
+  // mas que en otras pantallas: las notas internas son un texto largo que
+  // alguien de admisiones acaba de redactar y no esta en ningun otro lado.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-5">
@@ -35,9 +40,10 @@ export function RevisionInscripcion({
       <MensajesPanel estado={estado} />
 
       <Selector
+        key={`estado-${intento}`}
         etiqueta="Estado"
         name="estado"
-        valorInicial={estadoActual}
+        valorInicial={estado.valores?.['estado'] ?? estadoActual}
         ayuda="Es lo que el aspirante ve en su portal."
         opciones={ESTADOS_INSCRIPCION.map((valor) => ({
           valor,
@@ -46,12 +52,13 @@ export function RevisionInscripcion({
       />
 
       <AreaTexto
+        key={`notasInternas-${intento}`}
         etiqueta="Notas internas"
         name="notasInternas"
         maxLength={2000}
         rows={5}
         ayuda="Solo las ve el equipo del programa. El aspirante no las ve nunca."
-        defaultValue={notas ?? ''}
+        defaultValue={estado.valores?.['notasInternas'] ?? notas ?? ''}
       />
 
       <Boton type="submit" disabled={enviando}>
