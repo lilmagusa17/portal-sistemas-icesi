@@ -12,7 +12,17 @@ import * as Sentry from '@sentry/nestjs';
  * reportar y no queremos que las pruebas ni la maquina de nadie manden errores
  * a un proyecto de produccion.
  */
-process.loadEnvFile?.();
+/*
+  Sin `.env` no pasa nada: en CI y en produccion las variables llegan por el
+  entorno y el archivo no existe. `loadEnvFile` revienta si no lo encuentra
+  —el `?.` solo cubre que la funcion no exista, no que falte el archivo—, y
+  eso tumbaba el arranque de la API en CI.
+*/
+try {
+  process.loadEnvFile?.();
+} catch {
+  // No hay archivo que leer.
+}
 
 const dsn = process.env['SENTRY_DSN'];
 

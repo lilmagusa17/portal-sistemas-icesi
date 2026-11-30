@@ -36,8 +36,8 @@ jobs:
       NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
       API_URL: http://localhost:3001/api/v1
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
-      JWT_ACCESS_SECRET: valor-de-prueba-para-ci-0001
-      JWT_REFRESH_SECRET: valor-de-prueba-para-ci-0002
+      JWT_ACCESS_SECRET: secreto-de-prueba-para-ci-numero-uno-0001
+      JWT_REFRESH_SECRET: secreto-de-prueba-para-ci-numero-dos-0002
 
     steps:
       - uses: actions/checkout@v4
@@ -99,8 +99,8 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://plataforma:plataforma_dev@localhost:5432/plataforma_sistemas?schema=public
-      JWT_ACCESS_SECRET: valor-de-prueba-para-ci-0001
-      JWT_REFRESH_SECRET: valor-de-prueba-para-ci-0002
+      JWT_ACCESS_SECRET: secreto-de-prueba-para-ci-numero-uno-0001
+      JWT_REFRESH_SECRET: secreto-de-prueba-para-ci-numero-dos-0002
       # Las pruebas entran al panel con esta cuenta. No es un secreto: la base
       # se crea y se tira dentro del mismo trabajo.
       SEED_ADMIN_PASSWORD: ClaveDePruebasCI2026
