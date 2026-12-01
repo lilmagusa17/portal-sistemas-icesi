@@ -1,0 +1,167 @@
+[
+  {
+    "publicId": "programa/misiones/argentina-2024-aws",
+    "url": "/medios/misiones/argentina-2024-aws.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Grupo grande de estudiantes del programa posando bajo el logo de AWS en las oficinas de la empresa en Buenos Aires",
+    "credito": null,
+    "ancho": 1600,
+    "alto": 1036,
+    "bytes": 210015,
+    "tags": ["mision", "argentina-2024"]
+  },
+  {
+    "publicId": "programa/misiones/argentina-2024-datacenter-iplan",
+    "url": "/medios/misiones/argentina-2024-datacenter-iplan.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Doce estudiantes frente al letrero del centro de datos Ringo DCI de IPLAN, en Buenos Aires",
+    "credito": null,
+    "ancho": 1600,
+    "alto": 1200,
+    "bytes": 354813,
+    "tags": ["mision", "argentina-2024"]
+  },
+  {
+    "publicId": "programa/misiones/argentina-2024-datalytics",
+    "url": "/medios/misiones/argentina-2024-datalytics.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Estudiantes reunidos en la terraza de las oficinas de Datalytics, con los edificios de Buenos Aires detrás",
+    "credito": null,
+    "ancho": 1600,
+    "alto": 1200,
+    "bytes": 275336,
+    "tags": ["mision", "argentina-2024"]
+  },
+  {
+    "publicId": "programa/misiones/argentina-2024-itba",
+    "url": "/medios/misiones/argentina-2024-itba.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Estudiantes sentados y de pie a la entrada del Instituto Tecnológico de Buenos Aires, junto al pendón del ITBA",
+    "credito": null,
+    "ancho": 1600,
+    "alto": 1200,
+    "bytes": 351060,
+    "tags": ["mision", "argentina-2024"]
+  },
+  {
+    "publicId": "programa/maratones/maraton-2026-equipo-verde",
+    "url": "/medios/maratones/maraton-2026-equipo-verde.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Tres estudiantes con camiseta verde y escarapela del concurso, frente al pendón de la Maratón Nacional de Programación ACIS-REDIS",
+    "credito": null,
+    "ancho": 1200,
+    "alto": 1600,
+    "bytes": 209308,
+    "tags": ["maraton"]
+  },
+  {
+    "publicId": "programa/maratones/maraton-2026-equipo-naranja",
+    "url": "/medios/maratones/maraton-2026-equipo-naranja.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Tres estudiantes con camiseta naranja de la Maratón 2026 posando ante el pendón del concurso",
+    "credito": null,
+    "ancho": 1200,
+    "alto": 1600,
+    "bytes": 190480,
+    "tags": ["maraton"]
+  },
+  {
+    "publicId": "programa/maratones/maraton-2026-equipo-morado",
+    "url": "/medios/maratones/maraton-2026-equipo-morado.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Tres estudiantes con camiseta morada de la Maratón 2026 junto al pendón de la International Collegiate Programming Contest",
+    "credito": null,
+    "ancho": 1200,
+    "alto": 1600,
+    "bytes": 167163,
+    "tags": ["maraton"]
+  },
+  {
+    "publicId": "programa/premiaciones/huawei-ict-competition",
+    "url": "/medios/premiaciones/huawei-ict-competition.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Tres estudiantes sostienen sus trofeos frente al pendón de la final regional de la Huawei ICT Competition para Latinoamérica",
+    "credito": null,
+    "ancho": 1402,
+    "alto": 932,
+    "bytes": 128934,
+    "tags": ["premio"]
+  },
+  {
+    "publicId": "programa/graduados/grace-lewis",
+    "url": "/medios/graduados/grace-lewis.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Retrato de Grace Lewis, graduada del programa",
+    "credito": null,
+    "ancho": 1000,
+    "alto": 1000,
+    "bytes": 53127,
+    "tags": ["graduado"]
+  },
+  {
+    "publicId": "programa/graduados/ana-maria-arango",
+    "url": "/medios/graduados/ana-maria-arango.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Retrato de Ana María Arango, graduada del programa",
+    "credito": null,
+    "ancho": 1000,
+    "alto": 1000,
+    "bytes": 51343,
+    "tags": ["graduado"]
+  },
+  {
+    "publicId": "programa/graduados/diana-torres",
+    "url": "/medios/graduados/diana-torres.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Retrato de Diana Torres, graduada del programa",
+    "credito": null,
+    "ancho": 1000,
+    "alto": 1000,
+    "bytes": 43900,
+    "tags": ["graduado"]
+  },
+  {
+    "publicId": "programa/graduados/luis-miguel-paz",
+    "url": "/medios/graduados/luis-miguel-paz.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Retrato de Luis Miguel Paz, graduado del programa",
+    "credito": null,
+    "ancho": 1000,
+    "alto": 1000,
+    "bytes": 52646,
+    "tags": ["graduado"]
+  },
+  {
+    "publicId": "programa/graduados/miguel-gonzalez",
+    "url": "/medios/graduados/miguel-gonzalez.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Retrato de Miguel González, graduado del programa",
+    "credito": null,
+    "ancho": 1000,
+    "alto": 1000,
+    "bytes": 55322,
+    "tags": ["graduado"]
+  },
+  {
+    "publicId": "programa/graduados/nelson-quinones",
+    "url": "/medios/graduados/nelson-quinones.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Retrato de Nelson Quiñones, graduado del programa",
+    "credito": null,
+    "ancho": 1000,
+    "alto": 1000,
+    "bytes": 49398,
+    "tags": ["graduado"]
+  },
+  {
+    "publicId": "programa/graduados/sebastian-santamaria",
+    "url": "/medios/graduados/sebastian-santamaria.jpg",
+    "tipo": "IMAGEN",
+    "alt": "Retrato de Sebastián Santamaría, graduado del programa",
+    "credito": null,
+    "ancho": 1000,
+    "alto": 1000,
+    "bytes": 44868,
+    "tags": ["graduado"]
+  }
+]

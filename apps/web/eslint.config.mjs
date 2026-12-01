@@ -12,7 +12,9 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
-    ignores: ['node_modules/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts'],
+    // `.next*` y no `.next`: las pruebas de extremo a extremo compilan en
+    // `.next-e2e` y eso tambien es salida del compilador, no codigo nuestro.
+    ignores: ['node_modules/**', '.next*/**', 'out/**', 'build/**', 'next-env.d.ts'],
   },
 ];
 

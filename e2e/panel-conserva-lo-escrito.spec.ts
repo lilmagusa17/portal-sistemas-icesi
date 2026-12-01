@@ -121,3 +121,33 @@ test('la invitacion conserva lo escrito cuando la cuenta ya existe', async ({ pa
   // El rol tambien: es un `select` sin controlar y se reiniciaba igual.
   await expect(invitacion.getByLabel('Rol')).toHaveValue('ADMIN');
 });
+
+/**
+ * Los ajustes del sitio, que se validan antes de llamar a la API.
+ *
+ * Es el unico formulario del panel que comprueba algo por si mismo: un correo
+ * mal escrito en los avisos de registro no llega a la API, y ese es el camino
+ * por el que mas veces se va a volver con la lista a medio escribir. Nada se
+ * guarda, porque la accion devuelve el error antes de escribir ninguna clave de
+ * configuracion.
+ */
+test('los ajustes conservan lo escrito cuando un correo de avisos esta mal', async ({ page }) => {
+  const telefono = '+57 602 555 0000';
+  const avisos = 'director@icesi.edu.co\nesto-no-es-un-correo';
+
+  await ingresarComoAdmin(page);
+  await page.goto('/admin/ajustes');
+
+  const direccionOriginal = await page.getByLabel('Dirección').inputValue();
+
+  await page.getByLabel('Teléfono').fill(telefono);
+  await page.getByLabel('Registros a eventos').fill(avisos);
+  await page.getByRole('button', { name: 'Guardar ajustes' }).click();
+
+  await expect(page.getByText('Esto no parece un correo')).toBeVisible();
+
+  await expect(page.getByLabel('Registros a eventos')).toHaveValue(avisos);
+  await expect(page.getByLabel('Teléfono')).toHaveValue(telefono);
+  // Y los campos que no se tocaron siguen con lo que habia guardado.
+  await expect(page.getByLabel('Dirección')).toHaveValue(direccionOriginal);
+});

@@ -29,6 +29,11 @@ export const metadata: Metadata = {
  * el cuestionario de inscripcion (Fase 6) no este montado, y el correo del
  * programa ya es un canal que alguien revisa.
  */
+/** Una fila de la ficha: icono en la primera columna, texto en la segunda. */
+const FILA_CONTACTO = 'grid grid-cols-[auto_1fr] items-start gap-x-4 gap-y-1';
+const ICONO_CONTACTO = 'text-azul row-span-2 mt-1 shrink-0';
+const TERMINO_CONTACTO = 'text-micro text-texto-tenue font-semibold tracking-wide uppercase';
+
 export default async function PaginaContacto() {
   const configuracion = await ajustes();
   const contacto = configuracion.contacto ?? {};
@@ -47,63 +52,59 @@ export default async function PaginaContacto() {
         <div className="flex flex-col gap-6">
           <h2 className="text-titulo-3 font-extrabold">Datos del programa</h2>
 
+          {/*
+            Una lista de definiciones admite envolver cada par en un `div`,
+            pero solo en uno: con dos niveles de `div` el `dt` deja de contar
+            como hijo de la lista y un lector de pantalla ya no la anuncia como
+            tal. Por eso la fila es una retícula y no dos cajas anidadas: el
+            icono ocupa la primera columna y el término y su valor van en la
+            segunda, sin envoltura de por medio.
+          */}
           <dl className="flex flex-col gap-6">
             {contacto.email && (
-              <div className="flex gap-4">
-                <span className="text-azul mt-1 shrink-0" aria-hidden="true">
+              <div className={FILA_CONTACTO}>
+                <span className={ICONO_CONTACTO} aria-hidden="true">
                   <IconoCorreo className="size-5" />
                 </span>
-                <div className="flex flex-col gap-1">
-                  <dt className="text-micro text-texto-tenue font-semibold tracking-wide uppercase">
-                    Correo
-                  </dt>
-                  <dd>
-                    <a
-                      href={`mailto:${contacto.email}`}
-                      className="text-azul font-semibold underline-offset-4 hover:underline"
-                    >
-                      {contacto.email}
-                    </a>
-                  </dd>
-                </div>
+                <dt className={TERMINO_CONTACTO}>Correo</dt>
+                <dd className="col-start-2">
+                  <a
+                    href={`mailto:${contacto.email}`}
+                    className="text-azul font-semibold underline-offset-4 hover:underline"
+                  >
+                    {contacto.email}
+                  </a>
+                </dd>
               </div>
             )}
 
             {contacto.telefono && (
-              <div className="flex gap-4">
-                <span className="text-azul mt-1 shrink-0" aria-hidden="true">
+              <div className={FILA_CONTACTO}>
+                <span className={ICONO_CONTACTO} aria-hidden="true">
                   <IconoTelefono className="size-5" />
                 </span>
-                <div className="flex flex-col gap-1">
-                  <dt className="text-micro text-texto-tenue font-semibold tracking-wide uppercase">
-                    Teléfono
-                  </dt>
-                  <dd>
-                    <a
-                      href={`tel:${contacto.telefono.replace(/[^+\d]/g, '')}`}
-                      className="font-semibold underline-offset-4 hover:underline"
-                    >
-                      {contacto.telefono}
-                    </a>
-                  </dd>
-                </div>
+                <dt className={TERMINO_CONTACTO}>Teléfono</dt>
+                <dd className="col-start-2">
+                  <a
+                    href={`tel:${contacto.telefono.replace(/[^+\d]/g, '')}`}
+                    className="font-semibold underline-offset-4 hover:underline"
+                  >
+                    {contacto.telefono}
+                  </a>
+                </dd>
               </div>
             )}
 
             {contacto.direccion && (
-              <div className="flex gap-4">
-                <span className="text-azul mt-1 shrink-0" aria-hidden="true">
+              <div className={FILA_CONTACTO}>
+                <span className={ICONO_CONTACTO} aria-hidden="true">
                   <IconoUbicacion className="size-5" />
                 </span>
-                <div className="flex flex-col gap-1">
-                  <dt className="text-micro text-texto-tenue font-semibold tracking-wide uppercase">
-                    Dirección
-                  </dt>
-                  <dd className="font-semibold">{contacto.direccion}</dd>
-                  {programa.facultad && (
-                    <dd className="text-menor text-texto-suave">{programa.facultad}</dd>
-                  )}
-                </div>
+                <dt className={TERMINO_CONTACTO}>Dirección</dt>
+                <dd className="col-start-2 font-semibold">{contacto.direccion}</dd>
+                {programa.facultad && (
+                  <dd className="text-menor text-texto-suave col-start-2">{programa.facultad}</dd>
+                )}
               </div>
             )}
           </dl>

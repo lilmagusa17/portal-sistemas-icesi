@@ -50,9 +50,15 @@ export default async function PaginaNovedades({
               {/* Las tarjetas son h3: este h2 evita el salto de nivel desde el h1. */}
               <h2 className="sr-only">Novedades publicadas</h2>
               <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {/*
+                  Solo la primera tarjeta se precarga, igual que en la portada.
+                  En una columna, que es como se ve en un telefono, las otras
+                  dos quedan fuera de pantalla: precargarlas gasta ancho de
+                  banda en imagenes que nadie ha mirado todavia.
+                */}
                 {novedades.datos.map((novedad, indice) => (
                   <li key={novedad.id}>
-                    <TarjetaNovedad novedad={novedad} prioridad={indice < 3} />
+                    <TarjetaNovedad novedad={novedad} prioridad={indice === 0} />
                   </li>
                 ))}
               </ul>

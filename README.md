@@ -4,7 +4,9 @@ Plataforma de información del programa de Ingeniería de Sistemas: sitio públi
 portal de aspirantes, portal de estudiantes y panel administrativo de contenido.
 
 El plan completo (fases, alcance, modelo de datos, sistema visual) está en
-[PLAN-DESARROLLO.md](PLAN-DESARROLLO.md).
+[PLAN-DESARROLLO.md](PLAN-DESARROLLO.md). La guía paso a paso para correr en local, revisar la
+base de datos y el resumen de decisiones técnicas está en
+[docs/CORRER-LOCAL.md](docs/CORRER-LOCAL.md).
 
 ## Stack
 
@@ -39,7 +41,7 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 pnpm db:up          # levanta PostgreSQL en Docker
 pnpm db:migrate     # aplica migraciones
-pnpm db:seed        # carga datos placeholder
+pnpm db:seed        # carga el contenido de arranque
 pnpm dev            # web en :3000, api en :3001
 ```
 
@@ -62,6 +64,7 @@ pnpm dev            # web en :3000, api en :3001
 | `pnpm db:migrate` | Migraciones de Prisma |
 | `pnpm db:seed` | Datos de ejemplo |
 | `pnpm db:studio` | Prisma Studio |
+| `pnpm medios:preparar` | Prepara para la web las fotos de `apps/web/public/Assets` |
 | `pnpm --filter @plataforma/ui contraste` | Verifica el contraste WCAG de la paleta |
 
 ## Sistema visual
@@ -95,6 +98,11 @@ Reglas que el código hace cumplir:
   invitación desde el panel y la contraseña la define quien recibe la invitación.
 - Sin `RESEND_API_KEY`, los correos de verificación, recuperación e invitación se escriben en
   el log del servidor con su enlace.
+- Cuando alguien se registra a un evento salen dos correos: el acuse a quien se registró y un
+  aviso al programa. A quién le llega se define en `/admin/ajustes` → "Avisos por correo", en
+  la clave de configuración `notificaciones`, que por tener direcciones de personas no sale
+  por el listado público de `/configuracion` sino por `/configuracion/privados`, solo para
+  administrador.
 
 El administrador inicial lo crea el seed con `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`
 (ver `apps/api/.env.example`). Cambia esa contraseña después del primer ingreso.
@@ -113,12 +121,18 @@ bash apps/api/scripts/probar-auth.sh
 | `/programa` | Ficha técnica, cuerpo editable y trayectorias agrupadas por tipo |
 | `/novedades` · `/novedades/[slug]` | Listado paginado y detalle |
 | `/eventos` · `/eventos/[slug]` | Agenda de próximos y pasados, y detalle con datos y cupo |
-| `/galeria` · `/galeria/[slug]` | Álbumes y sus fotos o videos |
+| `/galeria` · `/galeria/[slug]` | Álbumes y sus fotos o videos, con visor a pantalla completa |
 | `/graduados` | Perfiles de egresados, destacados primero |
 | `/contacto` | Datos de contacto del programa |
 
-Todo se renderiza en el servidor y lee de la API pública. Los textos e imágenes son provisionales:
-las fotos son SVG generados en `apps/web/public/placeholders` y se reemplazan en la Fase 11.
+Todo se renderiza en el servidor y lee de la API pública. Las galerías y los retratos de
+graduados ya usan las fotos que entregó el programa (`apps/web/public/medios`, preparadas con
+`pnpm medios:preparar`); los textos y las portadas de novedades y eventos siguen siendo
+provisionales, con los SVG de `apps/web/public/placeholders`.
+
+El visor de las galerías es una mejora sobre HTML que ya funciona: la retícula la pinta el
+servidor y cada foto es un enlace a su archivo. Con JavaScript, ese clic abre un `<dialog>`
+modal que se recorre con las flechas, Inicio y Fin, y se cierra con Escape.
 
 El cuerpo de `/programa`, el de cada novedad y el de cada evento son bloques JSON
 (`parrafo`, `titulo`, `lista`, `cita`, `destacado`, `cifras`) validados con Zod al renderizar;

@@ -19,7 +19,12 @@
     "db:migrate": "pnpm --filter @plataforma/api prisma:migrate",
     "db:seed": "pnpm --filter @plataforma/api prisma:seed",
     "db:studio": "pnpm --filter @plataforma/api prisma:studio",
-    "prepare": "husky"
+    "prepare": "husky",
+    "medios:preparar": "node scripts/preparar-medios.mjs",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "presupuesto": "lhci autorun",
+    "respaldo": "bash scripts/respaldo-base.sh"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs,json,yml,yaml,css}": [
@@ -27,8 +32,12 @@
     ]
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.16.1",
+    "@playwright/test": "^1.65.1",
     "husky": "^9.1.7",
     "lint-staged": "^16.2.3",
-    "prettier": "3.6.2"
+    "prettier": "3.6.2",
+    "sharp": "^0.35.5"
   }
 }

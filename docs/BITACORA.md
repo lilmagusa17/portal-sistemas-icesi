@@ -368,6 +368,247 @@ correo de lo interno, que son Fase 10 en adelante si el programa las pide.
 - A 375 px ninguna pantalla del portal desborda en horizontal (`scrollWidth` = 375) y cada una tiene
   un solo `h1`, el del marco.
 
+## Fase 9 — Medios: fotos y video
+
+**Objetivo:** que el sitio pueda mostrar fotos y videos de verdad. Dos mitades: la maquinaria
+—subir, servir en el tamaño correcto, ver a pantalla completa— y las primeras fotos reales,
+las que entregó la dirección del programa.
+
+### Qué quedó
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Firma de subida | `GET /medios/subida` | Autoriza una subida directa a Cloudinary. Responde `{ habilitada: false }` si no hay claves |
+| `CloudinaryService` | `apps/api/src/contenido/medios/` | Firma (SHA-1 de los parámetros ordenados más la clave) y borra en Cloudinary |
+| Subida en el panel | `/admin/medios` | Elige archivo, pide el texto alternativo, sube con barra de progreso y registra la ficha |
+| `cargadorCloudinary` | `apps/web/lib/medios.ts` | `srcset` servido por Cloudinary con `f_auto,q_auto,c_limit` |
+| `MedioVideo` | `componentes/medio-video.tsx` | `<video>` con carátula sacada del propio archivo y `aria-label` obligatorio |
+| `VisorGaleria` | `componentes/visor-galeria.tsx` | Visor a pantalla completa con flechas, Inicio, Fin y Escape |
+| `preparar-medios.mjs` | `scripts/` | Prepara los originales del programa para la web y escribe `medios-reales.json` |
+
+En la base: `Medio.bytes` ya existía y ahora se llena; `publicId` pasó a `MedioPublico` porque
+es lo que permite pedir otro tamaño del mismo archivo sin guardar una fila por variante. No
+hubo migración.
+
+### Las fotos reales
+
+Llegaron 19 archivos: cuatro de la misión a Argentina, cuatro de la de Madrid, tres de las
+maratones de programación, uno de un premio Huawei y siete retratos de graduados. Quedaron
+tres galerías publicadas y los siete graduados con su foto; las portadas de novedades y
+eventos siguen con los SVG provisionales, porque para eso no hay foto.
+
+Los cuatro de Madrid no entraron: son HEIC y libvips viene sin decodificador de HEVC, así que
+`sharp` no los abre. La galería ya está escrita y el seed la omite mientras esté vacía; entra
+sola cuando lleguen los JPG.
+
+Lo que acompaña a cada foto sí sigue pendiente: el cargo y la empresa de cada graduado dicen
+"Cargo por confirmar" y "Empresa por confirmar". Una foto real no vuelve cierto el texto que
+tiene al lado, y escribir una trayectoria plausible de una persona real sería inventarla.
+
+| Decisión | Por qué |
+|---|---|
+| El archivo va del navegador a Cloudinary, no por la API | Un video de clase pesa cientos de megas. Pasarlo por Nest es ocupar su memoria y su ancho de banda para nada, y Cloudinary ya sabe reanudar una subida cortada |
+| La firma la calcula la API, no Next | Firmar en Next exigiría la clave secreta de Cloudinary en ese proceso, y la única razón para tenerla ahí sería no haber puesto el endpoint donde vive el resto de la autorización |
+| Solo se firman la carpeta y la marca de tiempo | Cualquier otro parámetro que el navegador agregue, Cloudinary lo rechaza porque no entra en la firma. Por eso la carpeta se decide en el servidor y no se recibe del cliente |
+| Sin claves, `{ habilitada: false }` y no un error | Trabajar sin Cloudinary es una forma válida de operar —así entraron estas fotos— y no una falla. El panel dibuja entonces solo el formulario por URL |
+| Al borrar, primero la fila y después el archivo | Si Cloudinary falla queda un archivo sin usar, que cuesta centavos. Al revés quedaría una fila apuntando a un archivo borrado, que se ve en el sitio |
+| Lo de Cloudinary lo redimensiona Cloudinary, no el optimizador de Next | Sería pagar dos veces por lo mismo y meter un salto de red extra ante un archivo que ya viene optimizado. Un `loader` por imagen deja convivir las dos rutas |
+| El visor es una mejora, no el mecanismo | La retícula la pinta el servidor y cada foto es un enlace al archivo. Sin JavaScript, un clic abre la foto, que es una forma razonable de verla. El componente envuelve esa retícula en vez de dibujarla |
+| `<dialog>` con `showModal()` y no un `div` | Es lo único que da gratis y bien hecho el cierre con Escape, el foco atrapado dentro y el fondo inerte. Encima solo hubo que agregar las flechas, Inicio y Fin |
+| Los huecos de la retícula son cuadrados | En la misma galería hay fotos de grupo horizontales y verticales de teléfono. Una retícula de alturas distintas se lee como un error. El recorte es solo del hueco: el visor muestra la foto entera con `object-contain` |
+| El visor no cierra al hacer clic al lado de la foto | Se probó y no cerraba: la imagen ocupa toda la zona central y `object-contain` deja las bandas vacías dentro del propio elemento, así que ese clic sigue siendo un clic sobre la imagen. Prometer una salida que no funciona es peor que no tenerla; quedan Escape y el botón Cerrar |
+| Los videos no entran al visor | Un video tiene sus propios controles y meterlo en un carrusel con flechas es pelearse con ellos |
+| La subida usa `XMLHttpRequest` y no `fetch` | `fetch` todavía no informa del progreso de subida. Cien megas sin ninguna señal de avance se ven igual que una página colgada |
+| El texto alternativo se pide antes de subir | Pedirlo después es invitar a dejarlo en blanco, y el modelo `Medio` no acepta un archivo sin descripción |
+| Los originales no van a git y sí los preparados | 37 MB de originales con metadatos de cámara —la ubicación de cada foto incluida— contra 2,2 MB de JPEG limpios. `pnpm medios:preparar` va de los unos a los otros |
+| El texto alternativo vive en el `CATALOGO` del script, no se genera | Describe lo que se ve. Es lo que oye quien no ve la foto, y eso lo escribe una persona que miró la foto |
+| El seed borra las galerías y los retratos provisionales | Sin eso, una base sembrada antes se queda con las galerías inventadas al lado de las de verdad |
+| Una galería sin fotos preparadas no se crea | En el sitio sería un enlace a una página en blanco |
+
+**Qué no quedó, a propósito:** recorte y encuadre desde el panel, que con `c_limit` y el
+recorte del script no hace falta todavía; subtítulos en los videos, que no tiene sentido
+montar sin un video real que subtitular; galería con desplazamiento infinito, con cuatro
+álbumes; y gestos de deslizar en el visor en móvil, donde los botones y el toque bastan.
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (4 proyectos) y `pnpm build` en verde.
+- `pnpm medios:preparar`: 15 de 19 archivos preparados (37 MB a 2,2 MB), con los cuatro HEIC
+  avisados por nombre. Segunda corrida: 15 sin cambios, o sea idempotente.
+- `pnpm db:seed` sobre una base ya sembrada: retira 3 galerías y 13 medios provisionales,
+  siembra 21 medios (15 reales), omite la galería de Madrid por falta de fotos y deja 7
+  graduados.
+- `bash apps/api/scripts/probar-auth.sh`: 78 comprobaciones, todas pasan. Las 8 nuevas cubren
+  el permiso de subida (401 sin sesión, 403 como aspirante, 200 como administrador), el
+  registro por URL (400 sin texto alternativo, 400 con dirección inválida, 201 con todo) y el
+  borrado (204 el que nadie usa, 400 el que está en una galería). El script acepta `API_URL`
+  para correr contra otra instancia.
+- Con claves de prueba, `GET /medios/subida` devuelve la firma, y el SHA-1 recalculado aparte
+  coincide con el que entrega la API.
+- `/admin/medios` muestra la tarjeta "Subir un archivo" contra la API con claves y el aviso
+  "La subida directa no está configurada" contra la que no las tiene.
+- Recorrido en el navegador: las tres galerías con sus fotos, el visor abre, pasa con las
+  flechas, salta con Inicio y Fin, cierra con Escape y devuelve el desplazamiento a la
+  página. Los botones del visor se anuncian como "Cerrar", "Foto anterior" y "Foto
+  siguiente".
+- Sin JavaScript no se pierde nada: cada foto de la retícula es un enlace a su archivo
+  (`/medios/misiones/argentina-2024-aws.jpg` y los demás).
+- Imagen responsiva: la foto de la retícula sirve `srcset` de 10 anchos y en una pantalla de
+  375 px con densidad 2 descarga la de 750 px.
+- A 375 px, `/galeria`, el detalle de una galería y `/graduados` no desbordan en horizontal
+  (`scrollWidth` = 375) y tienen un solo `h1`. El visor abierto tampoco desborda.
+
+### Pendiente del lado del programa
+
+1. Las cuatro fotos de la misión a Madrid en JPG: hoy son HEIC y no se pueden preparar.
+2. Cargo, empresa y país de los siete graduados, y sus testimonios si los hay.
+3. Confirmar el nombre del premio Huawei: el archivo se llama "Semillas del futuro" pero el
+   pendón de la foto dice "Huawei ICT Competition Latinoamérica 2018". En el sitio quedó como
+   "Premios y reconocimientos" para no afirmar ninguno de los dos.
+4. Autorización de uso de imagen de las personas que aparecen, si el programa no la tiene ya.
+5. Fotos para las portadas de novedades y eventos, que siguen con los SVG provisionales.
+
+---
+
+## Aviso de registro a eventos (fuera de fase)
+
+**Objetivo:** que cuando alguien se inscriba a una actividad se enteren el director del
+programa y la asistente, y que a quién le llega se decida desde el panel y no en el código.
+
+### Qué quedó
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Clave `notificaciones` | Configuración | Guarda los correos que reciben el aviso de un registro |
+| Claves privadas | `ConfiguracionService` | `notificaciones` no sale por `GET /configuracion` ni por `GET /configuracion/:clave` |
+| `GET /configuracion/privados` | API | Las claves privadas, solo para administrador |
+| `enviarAvisoDeRegistro` | `CorreoService` | El aviso al programa, con los datos de quien se registró y cuántos registros van |
+| Sección "Avisos por correo" | `/admin/ajustes` | Un correo por línea; vacío significa que no se avisa a nadie |
+
+| Decisión | Por qué |
+|---|---|
+| Los correos van en configuración y no en el `.env` | Quien atiende los eventos cambia, y cambiarlo no puede exigir un despliegue. La asistente del programa lo edita en Ajustes |
+| Una lista y no dos campos fijos | Hoy son el director y la asistente, pero "director" y "asistente" no son el dato: el dato es a quién hay que avisarle. Una lista no hay que tocarla cuando entra un tercero o sale uno |
+| `notificaciones` no sale por la ruta pública | El resto de la configuración la pide el sitio sin sesión en cada página. Estas son direcciones de personas, no la dirección del edificio |
+| La clave privada responde 404 y no 403 en la ruta abierta | "Existe pero no te la doy" ya cuenta algo de lo que guarda el programa. Desde afuera, esa clave simplemente no está |
+| `/privados` va declarado antes de `/:clave` | Nest resuelve las rutas en el orden en que se declaran: después del comodín, la ruta de administrador quedaría pública |
+| El panel lee dos rutas y las junta en un formulario | Para quien administra es "los datos del sitio", una pantalla. Lo que no se puede juntar es el endpoint abierto con el que tiene datos de personas |
+| El aviso va aparte del acuse a quien se registró | Son dos correos distintos y que falle uno no tiene por qué tumbar el otro. Ninguno de los dos tumba el registro, que ya quedó guardado |
+| Un correo mal escrito se avisa al guardar, pero el envío además filtra | La pantalla avisa a tiempo; el servicio no se confía, porque el valor también se puede escribir por la API. Lo que no es un correo se descarta al mandar, en vez de reventar un registro |
+| La lista vacía no es un error | Es el estado de arranque y una forma válida de operar. El seed la crea vacía porque las direcciones las pone el programa, no el código |
+| El seed no vuelve a escribir esta clave | Correr `pnpm db:seed` otra vez no puede borrar los correos a los que se está avisando |
+| La plantilla del correo escapa lo que recibe | El nombre lo escribe quien se registra en un formulario abierto y el aviso lo abre alguien del programa. Un nombre con HTML dentro llegaría como HTML. Se escapa en la plantilla y no en cada quien la llama, para que ninguna pantalla futura lo olvide |
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint` y `pnpm typecheck` (4 proyectos) en verde.
+- `GET /configuracion` sin sesión no trae `notificaciones`; `GET /configuracion/notificaciones`
+  responde 404 y `GET /configuracion/contacto`, 200.
+- `GET /configuracion/privados`: 401 sin sesión, 403 como aspirante, 200 como administrador.
+  Escribir la clave como aspirante responde 403.
+- `bash apps/api/scripts/probar-auth.sh`: 86 comprobaciones, todas en verde, con la sección
+  nueva "Avisos de registro".
+- Registro de un invitado a un evento con dos correos configurados: llegan dos mensajes, el
+  acuse a quien se registró y el aviso al programa con nombre, correo, teléfono y el total de
+  registros.
+- Con la lista `["Director.Prueba@…", "no-es-un-correo", "director.prueba@…", "", 42,
+  "asistente.prueba@…"]` el aviso sale a dos direcciones: en minúscula, sin repetir y sin lo
+  que no es un correo.
+- Con la lista vacía no sale ningún aviso y el acuse a quien se registró sí.
+- `/admin/ajustes` dibuja la sección "Avisos por correo" con los correos guardados.
+- Un nombre con `<script>` y un correo con comillas salen del HTML del aviso escapados
+  (`&lt;script&gt;`, `&quot;`).
+
+---
+
+## Fase 10 — Endurecimiento y despliegue
+
+**Objetivo:** que el sitio aguante estar publicado: cabeceras de seguridad, origen verificado
+en las mutaciones, accesibilidad sin fallas detectables, un presupuesto de rendimiento, pruebas
+de extremo a extremo sobre los tres flujos que no se pueden romper, reporte de errores y
+respaldo diario de la base.
+
+### Qué quedó
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| CSP con `nonce` por petición | `apps/web/middleware.ts`, `lib/cabeceras.ts` | Un script sin el `nonce` de esa respuesta no corre, aunque alguien lo logre inyectar |
+| Cabeceras fijas (HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`) | `apps/web/next.config.ts` | Van en toda respuesta, archivos estáticos incluidos |
+| `OrigenGuard` | `apps/api/src/comun/guardias` | Una mutación con `Origin` ajeno se rechaza: la defensa de CSRF que falta junto a `SameSite=Lax` |
+| `ErroresFiltro` | `apps/api/src/comun/filtros` | Traduce los errores conocidos de Prisma (P2002, P2003, P2025) y reporta a Sentry solo los 5xx |
+| `instrumentacion.ts` | `apps/api/src` | Arranca Sentry si hay `SENTRY_DSN`, y recorta del evento el cuerpo, las cookies y el usuario |
+| Validación de entorno de producción | `apps/api/src/config/env.validation.ts` | Con `NODE_ENV=production` la API no arranca con cookies inseguras, web en `http` o la contraseña de ejemplo del seed |
+| 57 pruebas unitarias | `apps/api/src/**/*.spec.ts` | Autenticación, roles, origen, entorno, configuración privada y el filtro de errores |
+| 25 pruebas de extremo a extremo | `e2e/` | Inscripción, publicar una novedad, ingreso por rol y accesibilidad de las nueve páginas públicas |
+| `pnpm presupuesto` | `lighthouserc.json` | Lighthouse ×3 sobre tres páginas, con umbrales |
+| `scripts/respaldo-base.sh` | Repositorio | Un volcado por día, borra los de más de dos semanas, copia fuera del servidor si se configura |
+| Trabajo `e2e` en CI | `.github/workflows/ci.yml` | Siembra la base, instala Chromium y corre Playwright; guarda el informe si algo falla |
+| `docs/DESPLIEGUE.md` | Documentación | Variables de entorno de las dos aplicaciones, primer despliegue, HSTS, respaldos y presupuesto |
+
+| Decisión | Por qué |
+|---|---|
+| El `nonce` se escribe en la petición reenviada y no solo en la respuesta | Next firma sus propios `script` con el `nonce` que lee de la petición. Poniéndolo solo en la respuesta, la política bloquearía los scripts del propio framework |
+| `strict-dynamic` en vez de una lista de dominios | Los archivos de Next cambian de nombre en cada compilación. Una lista de rutas habría que actualizarla en cada despliegue y se volvería permisiva por descuido |
+| HSTS con `max-age` de dos años y `preload` | Es la configuración que sirve de algo. Queda escrito en `DESPLIEGUE.md` que es irreversible para quien ya visitó el sitio, porque eso sí hay que saberlo antes |
+| El origen se verifica en un guardia global y no en cada controlador | Es una regla de toda mutación. En cada controlador, el que se agregue mañana nace sin ella |
+| Sin `Origin` la petición pasa | Lo mandan los navegadores en las mutaciones; no lo manda `curl` ni el script de humo. Rechazar lo que no lo trae rompería las herramientas sin cerrar nada: un navegador no puede omitirlo |
+| Un solo filtro global, con el orden escrito dentro | Nest elige un filtro por excepción. Con un filtro general y otro para Prisma, cuál gana depende del orden de registro, que no se ve al leer el código |
+| A Sentry solo van los 5xx | Un 400 o un 403 son el sistema funcionando. Mandarlos convertiría el tablero de errores en un registro de accesos y taparía las fallas de verdad |
+| El evento a Sentry se recorta en `beforeSend` | El cuerpo de una inscripción lleva nombre, correo, teléfono y documento. Se recorta a mano y no con una opción del SDK porque el nombre de esa opción cambió entre versiones mayores; recortar el evento, no |
+| La validación extra del entorno corre solo con `NODE_ENV=production` | Los valores por omisión son lo que hace que `pnpm dev` arranque sin configurar nada. El problema no es que existan, es que suban a producción |
+| Los tres *smoke tests* corren contra la aplicación compilada, no contra `pnpm dev` | Lo que se prueba es lo que se despliega. La compilación de producción tiene CSP sin `unsafe-eval`, caché de listados y Componentes de Servidor de verdad |
+| Se compila en `.next-e2e` y se sirve en 3010/3011 | Compilar encima de un servidor de desarrollo corriendo lo deja servir archivos a medio escribir, y los puertos propios permiten correr las pruebas sin apagar `pnpm dev` |
+| La contraseña del administrador la leen las pruebas de `apps/api/.env` | Es el mismo archivo que usa el seed. Una segunda copia del secreto en el repositorio, o exportarla a mano antes de correr, son dos formas de que se desincronice |
+| La nota de rendimiento es aviso y los tiempos también; accesibilidad, SEO, `CLS` y peso son error | Lighthouse simula un teléfono con la CPU cuatro veces más lenta, así que **multiplica por cuatro cualquier carga de la máquina que mide**: en este portátil, sirviendo la app y la base, la misma página dio 68 y 95 sin cambiar una línea. Lo que no depende de la máquina sí falla la verificación |
+| El respaldo escribe primero a un archivo temporal | Si `pg_dump` se corta a mitad, el respaldo de ayer sigue entero y no queda un archivo de hoy que parece bueno y no lo es |
+| Formato propio de Postgres (`-Fc`) y no SQL plano | Pesa menos, se restaura con `pg_restore` y permite sacar una sola tabla sin leer el resto |
+| El trabajo que despliega no se escribió todavía | Depende de qué proveedor se elija: son sus credenciales y su forma de publicar. Lo que ya corre en CI es todo lo que tiene que pasar antes de desplegar |
+
+### Fallas que encontró la fase
+
+Lo que las pruebas y la revisión destaparon, y que no se habría visto a ojo:
+
+| Falla | Causa | Arreglo |
+|---|---|---|
+| Crear una novedad o un evento sin portada fallaba con "Internal server error" | El panel manda `portadaId` vacío al elegir "Sin imagen" y la API usaba `?? null`: una cadena vacía no es nula, así que viajaba vacía y violaba la llave foránea | `\|\| null` al crear, como ya estaba al editar |
+| Cualquier error de datos salía como 500 | No había ningún manejo de los errores de Prisma | `ErroresFiltro` |
+| Todo botón primario era negro sobre azul (3,82:1) | `tailwind-merge` no sabía que `text-blanco` es color y `text-menor` es tamaño, y descartaba el primero | Grupos de clases propios en `packages/ui/src/lib/cn.ts` |
+| Fechas y etiquetas a 3,69:1 | El token `texto-tenue` era demasiado claro | Oscurecido a 5,33:1 y el mínimo del verificador subido a 4,5 |
+| La insignia de modalidad, blanco sobre morado (4,37:1) | El morado del programa no da contraste con blanco a ese tamaño | Texto negro (4,80:1) y fila nueva en el verificador de contraste |
+| El logo de la cabecera se anunciaba distinto de lo que se lee | Un `aria-label` que no contenía el texto visible | Se quitó: el texto visible es el nombre accesible |
+| `/contacto` tenía una lista de definiciones inválida | Dos niveles de `div` entre la lista y sus términos | Una fila de retícula por dato |
+| Los datos de contacto se guardaron como "Correo electr?nico" | El script de humo mandaba el JSON con `curl -d` y Git Bash reescribe los argumentos a la página de códigos del sistema | `--data-binary` con un archivo y `charset=utf-8`; los datos de desarrollo se repararon |
+| La prueba de publicar una novedad pasaba un paso que debía fallar | El patrón de la URL esperada también casaba con la del propio formulario, `/admin/novedades/nueva` | El patrón ahora excluye `nueva` |
+
+### Verificación
+
+- `pnpm format:check`, `pnpm lint` y `pnpm typecheck` (4 proyectos) en verde.
+- `pnpm --filter @plataforma/api test`: 57 pruebas, 7 suites, todas en verde.
+- `pnpm e2e`: 25 pruebas en verde contra la compilación de producción.
+- `axe` no reporta ninguna falla en las nueve páginas públicas; ninguna desborda a 375 px y
+  todas tienen un solo `h1`.
+- `pnpm --filter @plataforma/ui contraste`: todas las combinaciones pasan 4,5:1.
+- `pnpm presupuesto`: accesibilidad 100 en las tres páginas, buenas prácticas 92–96, SEO
+  92–100, `CLS` 0. Sin simulación, sobre la compilación de producción: nota 99, `LCP` 820 ms,
+  `TBT` 130 ms, evaluación de JavaScript 25 ms, 103 kB de JavaScript compartido.
+- CSP: la galería abre, el visor funciona y la consola no reporta nada bloqueado, en
+  desarrollo y en producción. En producción no aparece `unsafe-eval`.
+- `scripts/respaldo-base.sh` contra la base de desarrollo: volcado de 72 kB, restaurado en una
+  base nueva con `pg_restore` y verificado contando filas (23 novedades).
+- La API arranca sin `SENTRY_DSN` y no reporta a ninguna parte.
+
+### Pendiente, y por qué no se hizo aquí
+
+1. **El despliegue.** Falta elegir proveedor y tener el dominio; son cuentas del programa.
+   Mientras no haya proveedor no se puede escribir el trabajo de CI que publica.
+2. **Medir el rendimiento donde importa.** Los umbrales de tiempo son avisos hasta que
+   `lighthouserc.json` apunte al sitio publicado.
+3. **Los formularios del panel pierden lo escrito si falla el guardado.** React 19 reinicia el
+   formulario al terminar la acción, así que un error borra el título y el resumen que la
+   persona acababa de escribir. Pasa en todas las pantallas de edición del panel y arreglarlo
+   bien es devolver los valores en el estado de la acción: es su propio cambio, no un remiendo
+   de esta fase. *Hecho: ver "El panel ya no borra lo que se acababa de escribir", al final.*
+
 ## Arreglo — El panel ya no borra lo que se acababa de escribir
 
 **Objetivo:** que un guardado fallido en el panel conserve el texto. Lo encontró la Fase 10

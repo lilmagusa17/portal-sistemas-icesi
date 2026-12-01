@@ -87,7 +87,9 @@ export class NovedadesService extends ContenidoService {
         titulo: dto.titulo.trim(),
         resumen: dto.resumen.trim(),
         cuerpo: dto.cuerpo ?? {},
-        portadaId: dto.portadaId ?? null,
+        // `|| null` y no `?? null`: el panel manda el campo vacio cuando se
+        // elige "Sin imagen", y una cadena vacia no es ninguna fila de medio.
+        portadaId: dto.portadaId || null,
         visibilidad: dto.visibilidad ?? Visibilidad.PUBLICA,
         autorId: actor.id,
       },

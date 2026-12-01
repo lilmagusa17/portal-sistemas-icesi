@@ -65,6 +65,13 @@ export class CrearMedioDto {
   @Min(1)
   duracionSegundos?: number;
 
+  @ApiPropertyOptional({ description: 'Peso del archivo, como lo reporta Cloudinary' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  bytes?: number;
+
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
