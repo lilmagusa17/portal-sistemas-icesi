@@ -1,18 +1,22 @@
 import Image from 'next/image';
 import type { MedioPublico } from '@plataforma/types';
 import { cn, IconoImagen } from '@plataforma/ui';
+import { cargadorCloudinary, esDeCloudinary, esSvg } from '../lib/medios';
 
 /**
  * Imagen que viene de la biblioteca de medios.
  *
- * Dos cosas que resuelve y que no conviene repetir en cada pagina:
+ * Tres cosas que resuelve y que no conviene repetir en cada pagina:
  *
  * 1. El `alt` es obligatorio en el modelo `Medio`, asi que siempre hay texto
  *    alternativo: no se inventa aqui ni se deja vacio.
- * 2. Los placeholders de esta fase son SVG. El optimizador de Next no procesa
- *    SVG sin habilitar `dangerouslyAllowSVG`, que abriria la puerta a SVG
- *    subidos por terceros en la Fase 9. Con `unoptimized` el archivo se sirve
- *    tal cual y el optimizador sigue cerrado.
+ * 2. De donde sale cada tamano. Lo que esta en Cloudinary lo redimensiona
+ *    Cloudinary (`cargadorCloudinary`); lo que es un archivo propio de
+ *    `/medios` lo redimensiona Next; los SVG de `/placeholders` se sirven tal
+ *    cual, porque el optimizador no los procesa sin `dangerouslyAllowSVG` y
+ *    habilitarlo dejaria correr scripts de un SVG subido desde el panel.
+ * 3. El hueco vacio. Sin imagen se pinta un marco con un icono y
+ *    `aria-hidden`, para que un lector de pantalla no anuncie una decoracion.
  */
 
 export type PropiedadesMedioImagen = {
@@ -59,7 +63,8 @@ export function MedioImagen({
         fill
         sizes={tamanos}
         priority={prioridad}
-        unoptimized={medio.url.endsWith('.svg')}
+        {...(esDeCloudinary(medio.url) ? { loader: cargadorCloudinary } : {})}
+        unoptimized={esSvg(medio.url)}
         className="object-cover"
       />
     </div>

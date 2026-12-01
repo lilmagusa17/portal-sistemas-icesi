@@ -25,7 +25,7 @@ const PALETA = {
   'gris-2': '#cecfd4',
   negro: '#000000',
   'texto-suave': 'rgb(0 0 0 / 0.66)',
-  'texto-tenue': 'rgb(0 0 0 / 0.48)',
+  'texto-tenue': 'rgb(0 0 0 / 0.58)',
   'fondo-sutil': '#f6f6fa',
 };
 
@@ -33,11 +33,16 @@ const PALETA = {
 const COMBINACIONES = [
   { frente: 'negro', fondo: 'blanco', minimo: 7, uso: 'texto de cuerpo' },
   { frente: 'texto-suave', fondo: 'blanco', minimo: 4.5, uso: 'texto secundario' },
-  { frente: 'texto-tenue', fondo: 'blanco', minimo: 3, uso: 'texto de apoyo grande' },
+  // Antes este tono estaba autorizado solo para texto grande, con 3:1. En la
+  // practica se usa en fechas y etiquetas de 12 px, asi que se le exige el
+  // minimo de texto normal y el token se oscurecio hasta cumplirlo.
+  { frente: 'texto-tenue', fondo: 'blanco', minimo: 4.5, uso: 'texto de apoyo' },
   { frente: 'azul', fondo: 'blanco', minimo: 4.5, uso: 'enlaces y texto de marca' },
   { frente: 'blanco', fondo: 'azul', minimo: 4.5, uso: 'boton primario' },
   { frente: 'morado', fondo: 'blanco', minimo: 3, uso: 'titulares (solo texto grande)' },
   { frente: 'blanco', fondo: 'morado', minimo: 3, uso: 'destacados con texto grande' },
+  // Sobre morado, el texto pequeno va en negro: en blanco se queda en 4,37:1.
+  { frente: 'negro', fondo: 'morado', minimo: 4.5, uso: 'insignias y etiquetas' },
   { frente: 'negro', fondo: 'amarillo', minimo: 4.5, uso: 'bloque destacado' },
   { frente: 'negro', fondo: 'verde', minimo: 4.5, uso: 'bloque destacado' },
   { frente: 'negro', fondo: 'naranja', minimo: 4.5, uso: 'bloque destacado' },

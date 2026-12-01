@@ -1,5 +1,6 @@
 'use server';
 
+import type { PermisoDeSubida } from '@plataforma/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { instanteDesdeEntrada } from '../lib/formato';
@@ -41,6 +42,36 @@ function texto(datos: FormData, campo: string): string {
 
 function marcada(datos: FormData, campo: string): boolean {
   return datos.get(campo) !== null;
+}
+
+/**
+ * Campo de varias lineas leido como lista, sin vacias ni repetidas.
+ *
+ * Una lista corta de correos se escribe mas rapido en un area de texto que en
+ * un editor de filas con su boton de agregar y de quitar.
+ */
+function lineas(datos: FormData, campo: string): string[] {
+  const filas = texto(datos, campo)
+    .split('\n')
+    .map((linea) => linea.trim().toLowerCase())
+    .filter(Boolean);
+
+  return [...new Set(filas)];
+}
+
+const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Campo numerico opcional del cuerpo.
+ *
+ * Omitirlo y mandarlo vacio no son lo mismo para la API: los DTO validan el
+ * tipo antes que la presencia, asi que un `ancho: ''` seria un 400. Lo que
+ * Cloudinary no reporte —la duracion de una imagen, por ejemplo— simplemente
+ * no viaja.
+ */
+function numeroSiHay(datos: FormData, campo: string): Record<string, number> {
+  const valor = entero(datos, campo);
+  return valor === undefined ? {} : { [campo]: valor };
 }
 
 function entero(datos: FormData, campo: string): number | undefined {
@@ -523,8 +554,19 @@ export async function guardarAjustes(
   _anterior: EstadoPanel,
   datos: FormData,
 ): Promise<EstadoPanel> {
-  // Tres claves de configuracion en un solo formulario: para quien administra
-  // son "los datos del programa" y separarlos en tres pantallas no ayuda.
+  // Los correos de los avisos se revisan antes de guardar nada: un correo mal
+  // escrito aqui no se nota: nadie recibe el aviso y nada falla a la vista.
+  const avisosRegistros = lineas(datos, 'avisosRegistros');
+  const malEscritos = avisosRegistros.filter((correo) => !ES_CORREO.test(correo));
+  if (malEscritos.length > 0) {
+    return {
+      errores: [`Esto no parece un correo: ${malEscritos.join(', ')}`],
+      listo: null,
+    };
+  }
+
+  // Cuatro claves de configuracion en un solo formulario: para quien administra
+  // son "los datos del programa" y separarlos en cuatro pantallas no ayuda.
   const peticiones = [
     {
       clave: 'contacto',
@@ -558,6 +600,11 @@ export async function guardarAjustes(
         facultad: texto(datos, 'facultad'),
       },
     },
+    {
+      clave: 'notificaciones',
+      descripcion: 'Correos del programa que reciben los avisos del sitio',
+      valor: { registrosEventos: avisosRegistros },
+    },
   ];
 
   const errores: string[] = [];
@@ -583,6 +630,56 @@ export async function guardarAjustes(
 /* ------------------------------------------------------------------ *
  * Biblioteca de medios
  * ------------------------------------------------------------------ */
+
+/**
+ * Pide a la API el permiso para subir un archivo directo a Cloudinary.
+ *
+ * La firma no se calcula aqui: eso exigiria la clave secreta de Cloudinary en
+ * el proceso de Next, y la unica razon para tenerla alli seria no haber puesto
+ * el endpoint en la API, que es donde vive el resto de la autorizacion.
+ *
+ * Que devuelva `{ habilitada: false }` no es un fallo: es un despliegue sin
+ * Cloudinary, donde la biblioteca trabaja registrando archivos por URL.
+ */
+export async function permisoDeSubida(): Promise<PermisoDeSubida> {
+  const respuesta = await llamarApi<PermisoDeSubida>('/medios/subida');
+  return respuesta.ok && respuesta.datos ? respuesta.datos : { habilitada: false };
+}
+
+/**
+ * Registra en la biblioteca un archivo que ya se subio a Cloudinary.
+ *
+ * Lo llama el componente de subida despues de que Cloudinary confirma, con lo
+ * que Cloudinary respondio: la URL definitiva, el `publicId` y las medidas. No
+ * se vuelven a medir aqui —seria descargar el archivo otra vez— pero tampoco
+ * se confia en ellos para nada que importe: son datos de presentacion, y el
+ * `alt`, que es lo que no puede faltar, lo escribio una persona.
+ */
+export async function registrarMedioSubido(
+  _anterior: EstadoPanel,
+  datos: FormData,
+): Promise<EstadoPanel> {
+  const respuesta = await llamarApi('/medios', {
+    metodo: 'POST',
+    cuerpo: {
+      url: texto(datos, 'url'),
+      tipo: texto(datos, 'tipo') || 'IMAGEN',
+      alt: texto(datos, 'alt'),
+      credito: texto(datos, 'credito'),
+      publicId: texto(datos, 'publicId'),
+      ...numeroSiHay(datos, 'ancho'),
+      ...numeroSiHay(datos, 'alto'),
+      ...numeroSiHay(datos, 'bytes'),
+      ...numeroSiHay(datos, 'duracionSegundos'),
+    },
+  });
+
+  if (!respuesta.ok) return fallo(respuesta, 'No pudimos registrar el archivo subido');
+
+  refrescarPanel();
+
+  return { errores: [], listo: 'Archivo subido y registrado en la biblioteca.' };
+}
 
 export async function registrarMedio(
   _anterior: EstadoPanel,

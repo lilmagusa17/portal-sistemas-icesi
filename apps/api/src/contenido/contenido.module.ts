@@ -7,6 +7,7 @@ import { GaleriasController } from './galerias/galerias.controller';
 import { GaleriasService } from './galerias/galerias.service';
 import { GraduadosController } from './graduados/graduados.controller';
 import { GraduadosService } from './graduados/graduados.service';
+import { CloudinaryService } from './medios/cloudinary.service';
 import { MediosController } from './medios/medios.controller';
 import { MediosService } from './medios/medios.service';
 import { NovedadesController } from './novedades/novedades.controller';
@@ -35,6 +36,7 @@ import { TrayectoriasService } from './trayectorias/trayectorias.service';
     GraduadosService,
     TrayectoriasService,
     MediosService,
+    CloudinaryService,
     ConfiguracionService,
   ],
 })

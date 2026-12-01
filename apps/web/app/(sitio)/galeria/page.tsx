@@ -8,7 +8,7 @@ import { galerias } from '../../../lib/contenido';
 export const metadata: Metadata = {
   title: 'Galería',
   description:
-    'Fotos y videos del programa de Ingeniería de Sistemas: laboratorios, proyectos de estudiantes y actividades.',
+    'Fotos y videos del programa de Ingeniería de Sistemas: misiones académicas, maratones de programación y reconocimientos.',
 };
 
 export default async function PaginaGaleria() {
@@ -19,7 +19,7 @@ export default async function PaginaGaleria() {
       <CabeceraPagina
         antetitulo="Galería"
         titulo="El programa en imágenes"
-        descripcion="Laboratorios, proyectos de estudiantes, salidas y eventos. Las imágenes de esta fase son provisionales."
+        descripcion="Misiones académicas, maratones de programación y reconocimientos del programa."
         migas={[{ href: '/galeria', etiqueta: 'Galería' }]}
       />
 

@@ -17,6 +17,11 @@ out/
 # prisma
 apps/api/prisma/migrations/dev.db*
 
+# originales de las fotos que entrega el programa: pesan decenas de megas,
+# traen metadatos de camara y algunos son HEIC. Lo que se publica es la
+# version preparada por `pnpm medios:preparar` en apps/web/public/medios.
+apps/web/public/Assets/
+
 # logs
 *.log
 npm-debug.log*
@@ -37,3 +42,10 @@ test-results/
 # cache
 .turbo/
 .eslintcache
+
+# Compilaciones de prueba de Next (ver NEXT_DIST_DIR en apps/web/next.config.ts)
+.next-*/
+
+# Informes de Lighthouse (ver lighthouserc.json)
+.lighthouse/
+.lighthouseci/

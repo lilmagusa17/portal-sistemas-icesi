@@ -31,7 +31,10 @@
   --color-fondo-sutil: #f6f6fa;
   --color-texto: var(--color-negro);
   --color-texto-suave: rgb(0 0 0 / 0.66);
-  --color-texto-tenue: rgb(0 0 0 / 0.48);
+  /* 0.58 y no menos: por debajo de eso el texto de apoyo baja de 4,5:1 sobre
+     blanco, que es el minimo AA para texto normal. Se usa en fechas, cifras y
+     etiquetas pequenas, o sea justo en tamanos que no perdonan. */
+  --color-texto-tenue: rgb(0 0 0 / 0.58);
   --color-borde: var(--color-gris-2);
   --color-borde-fuerte: var(--color-gris-1);
   --color-acento: var(--color-morado); /* acento del programa */

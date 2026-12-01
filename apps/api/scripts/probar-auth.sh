@@ -3,9 +3,10 @@
 #
 # Requiere la API corriendo (pnpm dev) y el seed cargado (pnpm db:seed).
 # Uso: bash apps/api/scripts/probar-auth.sh
+#      API_URL=http://localhost:3002/api/v1 bash apps/api/scripts/probar-auth.sh
 set -u
 
-API="http://localhost:3001/api/v1"
+API="${API_URL:-http://localhost:3001/api/v1}"
 # Carpeta propia por corrida: dos ejecuciones a la vez sobre el mismo tarro de
 # cookies se pisan entre si y el resultado deja de significar algo.
 DIR="$(mktemp -d)"
@@ -19,7 +20,14 @@ codigo() { # metodo url [cookiejar] [body]
   local metodo="$1" url="$2" jar="${3:-}" body="${4:-}"
   local args=(-s -o "$DIR/salida.json" -w '%{http_code}' -X "$metodo" "$url")
   [ -n "$jar" ] && args+=(-b "$jar" -c "$jar")
-  [ -n "$body" ] && args+=(-H 'Content-Type: application/json' -d "$body")
+  # El cuerpo va por archivo y no en la linea de comandos: en Git Bash sobre
+  # Windows, lo que se le pasa como argumento a curl.exe se reescribe a la
+  # pagina de codigos del sistema, y una tilde llega rota. Con --data-binary
+  # viajan los bytes tal cual, que es lo unico que vale para UTF-8.
+  if [ -n "$body" ]; then
+    printf '%s' "$body" > "$DIR/cuerpo.json"
+    args+=(-H 'Content-Type: application/json; charset=utf-8' --data-binary "@$DIR/cuerpo.json")
+  fi
   curl "${args[@]}"
 }
 
@@ -168,6 +176,44 @@ revisar "el rol sigue siendo el mismo" "ASPIRANTE" "$(leer rol)"
 # El rol no es un campo editable del perfil: con forbidNonWhitelisted, mandarlo
 # no lo cambia a escondidas, lo rechaza.
 revisar "el rol no viaja en el perfil" 400   "$(codigo PATCH "$API/auth/yo" "$ASPIRANTE" '{"nombre":"Ana Maria","rol":"ADMIN"}')"
+
+echo "== Biblioteca de medios =="
+# La firma de subida es lo unico que la fase 9 agrega a la API. Sin claves de
+# Cloudinary responde "habilitada: false", que no es un error: es un despliegue
+# que trabaja registrando archivos ya alojados. Por eso se comprueba el permiso
+# (401 sin sesion) y no un codigo de error.
+revisar "permiso de subida sin sesion" 401   "$(codigo GET "$API/medios/subida")"
+revisar "permiso de subida como aspirante" 403   "$(codigo GET "$API/medios/subida" "$ASPIRANTE")"
+revisar "permiso de subida como admin" 200   "$(codigo GET "$API/medios/subida" "$ADMIN")"
+
+# Un archivo necesita descripcion: el modelo no acepta imagenes sin texto
+# alternativo y el DTO lo exige antes de llegar a la base.
+revisar "registrar sin texto alternativo" 400   "$(codigo POST "$API/medios" "$ADMIN" '{"url":"https://example.com/foto.jpg","tipo":"IMAGEN"}')"
+revisar "registrar con url invalida" 400   "$(codigo POST "$API/medios" "$ADMIN" '{"url":"no-es-una-url","tipo":"IMAGEN","alt":"Una foto de prueba"}')"
+revisar "registrar un archivo alojado" 201   "$(codigo POST "$API/medios" "$ADMIN" '{"url":"https://example.com/prueba-de-humo.jpg","tipo":"IMAGEN","alt":"Archivo de la prueba de humo","ancho":800,"alto":600}')"
+MEDIO_ID="$(leer id)"
+revisar "borrar el archivo que nadie usa" 204   "$(codigo DELETE "$API/medios/$MEDIO_ID" "$ADMIN")"
+
+# Un archivo en uso no se borra: dejaria una galeria o una portada apuntando al
+# vacio. El primero del listado es una foto real, que esta en una galeria.
+codigo GET "$API/medios" "$ADMIN" > /dev/null
+EN_USO="$(leer datos.0.id)"
+revisar "borrar un archivo en uso" 400   "$(codigo DELETE "$API/medios/$EN_USO" "$ADMIN")"
+
+echo "== Avisos de registro =="
+# Los correos a los que se avisa viven en configuracion, que es publica: el pie
+# de pagina la pide sin sesion. La clave `notificaciones` es la excepcion y esto
+# comprueba justamente eso, que no se escapa por ninguna de las dos rutas
+# abiertas. Aqui no se escribe nada: un valor de prueba quedaria recibiendo
+# avisos de verdad en la base de quien corra el script.
+codigo GET "$API/configuracion" > /dev/null
+revisar "el listado publico no trae notificaciones" "" "$(leer notificaciones)"
+revisar "la clave privada no existe para el publico" 404   "$(codigo GET "$API/configuracion/notificaciones")"
+revisar "una clave publica si se lee" 200 "$(codigo GET "$API/configuracion/contacto")"
+revisar "ajustes privados sin sesion" 401 "$(codigo GET "$API/configuracion/privados")"
+revisar "ajustes privados como aspirante" 403   "$(codigo GET "$API/configuracion/privados" "$ASPIRANTE")"
+revisar "ajustes privados como admin" 200   "$(codigo GET "$API/configuracion/privados" "$ADMIN")"
+revisar "escribir notificaciones como aspirante" 403   "$(codigo PUT "$API/configuracion/notificaciones" "$ASPIRANTE" '{"valor":{"registrosEventos":["intruso@correo.com"]}}')"
 
 echo "== Limite de peticiones =="
 for _ in 1 2 3 4 5 6; do

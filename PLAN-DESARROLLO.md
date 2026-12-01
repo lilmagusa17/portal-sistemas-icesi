@@ -272,7 +272,9 @@ Reemplazo de *placeholders* por los textos, fotos y videos que entregue el progr
 
 1. Acento de color de Ingeniería de Sistemas (propuesta: morado `#865cf0`).
 2. Dominio (subdominio de `icesi.edu.co` o dominio propio del programa).
-3. Correos de notificación de inscripciones (quién los recibe).
+3. Correos de notificación de registros y inscripciones: **ya no bloquea el desarrollo**. Se
+   editan en `/admin/ajustes` → "Avisos por correo" y arrancan vacíos; falta que el programa
+   diga qué direcciones poner.
 4. Si los estudiantes se cargan por lista o se invitan uno por uno.
 
 ---

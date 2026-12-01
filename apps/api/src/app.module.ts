@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './comun/guardias/jwt-auth.guard';
+import { OrigenGuard } from './comun/guardias/origen.guard';
 import { RolesGuard } from './comun/guardias/roles.guard';
 import { validarEntorno } from './config/env.validation';
 import { ContenidoModule } from './contenido/contenido.module';
@@ -35,9 +36,11 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     HealthModule,
   ],
   providers: [
-    // El orden importa: primero el limite de peticiones, luego la sesion y al
-    // final los roles, que necesitan el usuario ya resuelto.
+    // El orden importa: primero el limite de peticiones, luego de donde viene
+    // la peticion, despues la sesion y al final los roles, que necesitan el
+    // usuario ya resuelto.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: OrigenGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

@@ -56,8 +56,10 @@ export function FormularioGaleria({ galeria }: { galeria?: GaleriaAdmin }) {
 /**
  * Agrega un archivo de la biblioteca a la galeria.
  *
- * Solo se eligen archivos ya registrados: la subida real entra en la Fase 9 con
- * Cloudinary. Es la misma razon por la que no hay recorte de imagen aqui.
+ * Solo se eligen archivos que ya estan en la biblioteca; subirlos es trabajo
+ * de esa pantalla. Tampoco hay recorte aqui: el hueco de la retícula es
+ * cuadrado y el recorte lo hace el navegador con `object-cover`, asi que
+ * recortar el archivo seria perder la foto completa que muestra el visor.
  */
 export function FormularioItemGaleria({
   galeriaId,

@@ -1,10 +1,14 @@
+// Primero que todo: el SDK de errores instrumenta los modulos de Node al
+// cargarse, asi que tiene que correr antes de cualquier otro import nuestro.
+import './instrumentacion';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { ErroresFiltro } from './comun/filtros/errores.filter';
 import type { Entorno } from './config/env.validation';
 
 const PREFIJO_API = 'api/v1';
@@ -27,6 +31,7 @@ async function bootstrap(): Promise<void> {
       transform: true,
     }),
   );
+  app.useGlobalFilters(new ErroresFiltro(app.get(HttpAdapterHost).httpAdapter));
   app.enableShutdownHooks();
 
   const documento = SwaggerModule.createDocument(

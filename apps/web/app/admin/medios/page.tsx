@@ -2,15 +2,21 @@ import type { MedioAdmin } from '@plataforma/types';
 import { Alerta, Tarjeta, TarjetaCuerpo } from '@plataforma/ui';
 import { EncabezadoPanel } from '../../../componentes/panel/encabezado';
 import { FilaMedio, FormularioMedio } from '../../../componentes/panel/medios';
+import { SubidaMedio } from '../../../componentes/panel/subida-medio';
 import { Paginador } from '../../../componentes/paginador';
+import { permisoDeSubida } from '../../../acciones/panel';
 import { exigirPanel, listarPanel, numeroDePagina } from '../../../lib/panel';
 
 /**
  * Biblioteca de medios.
  *
- * Por ahora registra archivos ya alojados en otro lado: la subida firmada a
- * Cloudinary y el recorte son la Fase 9. Lo que resuelve hoy es que el panel
- * pueda elegir portadas e imagenes de galeria sin tocar la base a mano.
+ * Dos formas de que entre un archivo, y cual se ve depende del despliegue:
+ *
+ * - **Subir.** Solo si el servidor tiene Cloudinary configurado. El archivo va
+ *   del navegador a Cloudinary; la API solo firma la subida y guarda la ficha.
+ * - **Registrar por URL.** Siempre. Es como entraron las fotos que el programa
+ *   entrego en disco, que se sirven desde `/medios`, y es la salida si algun
+ *   dia se cambia de proveedor de archivos.
  */
 export default async function PaginaMediosPanel({
   searchParams,
@@ -20,10 +26,10 @@ export default async function PaginaMediosPanel({
   await exigirPanel();
   const { pagina } = await searchParams;
 
-  const listado = await listarPanel<MedioAdmin>('/medios', {
-    pagina: numeroDePagina(pagina),
-    limite: 20,
-  });
+  const [listado, permiso] = await Promise.all([
+    listarPanel<MedioAdmin>('/medios', { pagina: numeroDePagina(pagina), limite: 20 }),
+    permisoDeSubida(),
+  ]);
 
   return (
     <>
@@ -32,14 +38,23 @@ export default async function PaginaMediosPanel({
         descripcion="Imágenes y videos disponibles para portadas y galerías."
       />
 
-      <Alerta tono="informacion" titulo="Todavía no se suben archivos desde aquí">
-        Se registra un archivo que ya esté alojado y accesible por URL. La subida directa con
-        recorte entra con la integración de medios.
-      </Alerta>
+      {permiso.habilitada ? (
+        <Tarjeta>
+          <TarjetaCuerpo className="gap-5">
+            <h2 className="text-titulo-4 font-bold">Subir un archivo</h2>
+            <SubidaMedio />
+          </TarjetaCuerpo>
+        </Tarjeta>
+      ) : (
+        <Alerta tono="informacion" titulo="La subida directa no está configurada">
+          Este servidor no tiene las claves de Cloudinary, así que por ahora solo se registran
+          archivos que ya estén alojados y accesibles por una dirección.
+        </Alerta>
+      )}
 
       <Tarjeta>
         <TarjetaCuerpo className="gap-5">
-          <h2 className="text-titulo-4 font-bold">Registrar un archivo</h2>
+          <h2 className="text-titulo-4 font-bold">Registrar un archivo ya alojado</h2>
           <FormularioMedio />
         </TarjetaCuerpo>
       </Tarjeta>

@@ -153,9 +153,30 @@ export type MedioAdmin = {
   credito: string | null;
   ancho: number | null;
   alto: number | null;
+  publicId: string | null;
+  bytes: number | null;
+  duracionSegundos: number | null;
   tags: string[];
   creadoEn: string;
 };
+
+/**
+ * Lo que la API entrega para subir un archivo directo a Cloudinary.
+ *
+ * `habilitada: false` no es un error: significa que el despliegue no tiene
+ * Cloudinary configurado y que la biblioteca trabaja registrando archivos ya
+ * alojados por URL.
+ */
+export type PermisoDeSubida =
+  | { habilitada: false }
+  | {
+      habilitada: true;
+      cloudName: string;
+      apiKey: string;
+      carpeta: string;
+      timestamp: number;
+      firma: string;
+    };
 
 /* ------------------------------------------------------------------ *
  * Personas e inscripciones

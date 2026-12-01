@@ -24,15 +24,65 @@ export const esquemaEntorno = z.object({
   RESEND_API_KEY: z.string().optional(),
   CORREO_REMITENTE: z.string().default('Ingenieria de Sistemas <no-responder@icesi.edu.co>'),
 
+  // Medios. Sin estas tres variables la subida directa queda apagada y la
+  // biblioteca solo registra archivos ya alojados por URL.
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_CARPETA: z.string().default('sistemas'),
+
+  // Errores en produccion. Sin DSN no se reporta a ninguna parte y queda en el
+  // log, que es lo que se quiere en local.
+  SENTRY_DSN: z.string().url().optional(),
+
   // Usuario administrador que crea el seed
   SEED_ADMIN_EMAIL: z.string().email().default('admin@icesi.edu.co'),
   SEED_ADMIN_PASSWORD: z.string().min(12).default('CambiaEstaClave2026'),
 });
 
+/** Contrasena de ejemplo del seed: sirve en local, nunca en produccion. */
+const CLAVE_DE_EJEMPLO = 'CambiaEstaClave2026';
+
 export type Entorno = z.infer<typeof esquemaEntorno>;
 
+/**
+ * Lo que en local es una comodidad y en produccion es un agujero.
+ *
+ * Son valores por omision pensados para que `pnpm dev` arranque sin configurar
+ * nada. Desplegados tal cual significan cookies de sesion viajando en claro y
+ * un administrador con la contrasena que esta escrita en el repositorio. Mejor
+ * que la API no suba a que suba asi.
+ */
+const esquemaProduccion = esquemaEntorno.superRefine((valores, ctx) => {
+  if (valores.NODE_ENV !== 'production') return;
+
+  if (!valores.COOKIE_SEGURA) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['COOKIE_SEGURA'],
+      message: 'en produccion tiene que ser "true": las cookies de sesion exigen HTTPS',
+    });
+  }
+
+  if (!valores.WEB_ORIGIN.startsWith('https://')) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['WEB_ORIGIN'],
+      message: 'en produccion tiene que ser una direccion https',
+    });
+  }
+
+  if (valores.SEED_ADMIN_PASSWORD === CLAVE_DE_EJEMPLO) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['SEED_ADMIN_PASSWORD'],
+      message: 'en produccion no puede quedar la contrasena de ejemplo',
+    });
+  }
+});
+
 export function validarEntorno(config: Record<string, unknown>): Entorno {
-  const resultado = esquemaEntorno.safeParse(config);
+  const resultado = esquemaProduccion.safeParse(config);
 
   if (!resultado.success) {
     const detalle = resultado.error.issues
