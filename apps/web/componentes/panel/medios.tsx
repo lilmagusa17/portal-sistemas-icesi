@@ -23,12 +23,16 @@ import { Selector } from './selector';
  */
 export function FormularioMedio() {
   const [estado, accion, enviando] = useActionState(registrarMedio, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-5">
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`url-${intento}`}
         etiqueta="Dirección del archivo"
         name="url"
         type="url"
@@ -36,38 +40,60 @@ export function FormularioMedio() {
         maxLength={600}
         ayuda="URL completa del archivo ya alojado."
         placeholder="https://res.cloudinary.com/…"
+        defaultValue={estado.valores?.['url'] ?? ''}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Selector
+          key={`tipo-${intento}`}
           etiqueta="Tipo"
           name="tipo"
-          valorInicial="IMAGEN"
+          valorInicial={estado.valores?.['tipo'] ?? 'IMAGEN'}
           opciones={[
             { valor: 'IMAGEN', etiqueta: 'Imagen' },
             { valor: 'VIDEO', etiqueta: 'Video' },
           ]}
         />
         <Campo
+          key={`credito-${intento}`}
           etiqueta="Créditos"
           name="credito"
           maxLength={200}
           ayuda="Quién tomó la foto o grabó el video. Opcional."
+          defaultValue={estado.valores?.['credito'] ?? ''}
         />
       </div>
 
       <Campo
+        key={`alt-${intento}`}
         etiqueta="Texto alternativo"
         name="alt"
         required
         minLength={3}
         maxLength={300}
         ayuda="Describe la imagen para quien no la ve. Obligatorio."
+        defaultValue={estado.valores?.['alt'] ?? ''}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Campo etiqueta="Ancho en píxeles" name="ancho" type="number" min={1} ayuda="Opcional." />
-        <Campo etiqueta="Alto en píxeles" name="alto" type="number" min={1} ayuda="Opcional." />
+        <Campo
+          key={`ancho-${intento}`}
+          etiqueta="Ancho en píxeles"
+          name="ancho"
+          type="number"
+          min={1}
+          ayuda="Opcional."
+          defaultValue={estado.valores?.['ancho'] ?? ''}
+        />
+        <Campo
+          key={`alto-${intento}`}
+          etiqueta="Alto en píxeles"
+          name="alto"
+          type="number"
+          min={1}
+          ayuda="Opcional."
+          defaultValue={estado.valores?.['alto'] ?? ''}
+        />
       </div>
 
       <Boton type="submit" disabled={enviando}>
@@ -81,6 +107,9 @@ export function FormularioMedio() {
 export function FilaMedio({ medio }: { medio: MedioAdmin }) {
   const [guardado, guardar, guardando] = useActionState(actualizarMedio, ESTADO_INICIAL_PANEL);
   const [borrado, borrar, borrando] = useActionState(eliminarMedio, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = guardado.intento ?? 0;
 
   return (
     <div className="border-borde rounded-media flex flex-col gap-4 border p-4">
@@ -144,20 +173,22 @@ export function FilaMedio({ medio }: { medio: MedioAdmin }) {
         <input type="hidden" name="id" value={medio.id} />
         <div className="flex-1">
           <Campo
+            key={`alt-${intento}`}
             etiqueta="Texto alternativo"
             name="alt"
             required
             minLength={3}
             maxLength={300}
-            defaultValue={medio.alt}
+            defaultValue={guardado.valores?.['alt'] ?? medio.alt}
           />
         </div>
         <div className="flex-1">
           <Campo
+            key={`credito-${intento}`}
             etiqueta="Créditos"
             name="credito"
             maxLength={200}
-            defaultValue={medio.credito ?? ''}
+            defaultValue={guardado.valores?.['credito'] ?? medio.credito ?? ''}
           />
         </div>
         <Boton type="submit" variante="secundario" disabled={guardando}>

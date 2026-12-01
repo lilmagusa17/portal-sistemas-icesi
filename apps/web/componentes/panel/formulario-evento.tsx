@@ -27,6 +27,9 @@ export function FormularioEvento({
   medios: MedioAdmin[];
 }) {
   const [estado, accion, enviando] = useActionState(guardarEvento, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-6">
@@ -35,53 +38,59 @@ export function FormularioEvento({
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`titulo-${intento}`}
         etiqueta="Título"
         name="titulo"
         required
         minLength={3}
         maxLength={160}
-        defaultValue={evento?.titulo ?? ''}
+        defaultValue={estado.valores?.['titulo'] ?? evento?.titulo ?? ''}
       />
 
       <AreaTexto
+        key={`resumen-${intento}`}
         etiqueta="Resumen"
         name="resumen"
         maxLength={400}
         rows={3}
         ayuda="Una o dos frases para la agenda."
-        defaultValue={evento?.resumen ?? ''}
+        defaultValue={estado.valores?.['resumen'] ?? evento?.resumen ?? ''}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo
+          key={`inicioEn-${intento}`}
           etiqueta="Inicio"
           name="inicioEn"
           type="datetime-local"
           required
           ayuda="Hora de Cali."
-          defaultValue={paraEntradaFechaHora(evento?.inicioEn)}
+          defaultValue={estado.valores?.['inicioEn'] ?? paraEntradaFechaHora(evento?.inicioEn)}
         />
         <Campo
+          key={`finEn-${intento}`}
           etiqueta="Cierre"
           name="finEn"
           type="datetime-local"
           ayuda="Opcional. Si se deja vacío solo se muestra la hora de inicio."
-          defaultValue={paraEntradaFechaHora(evento?.finEn)}
+          defaultValue={estado.valores?.['finEn'] ?? paraEntradaFechaHora(evento?.finEn)}
         />
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo
+          key={`lugar-${intento}`}
           etiqueta="Lugar"
           name="lugar"
           maxLength={200}
-          defaultValue={evento?.lugar ?? ''}
+          defaultValue={estado.valores?.['lugar'] ?? evento?.lugar ?? ''}
           placeholder="Auditorio Varela, Universidad Icesi"
         />
         <Selector
+          key={`modalidad-${intento}`}
           etiqueta="Modalidad"
           name="modalidad"
-          valorInicial={evento?.modalidad ?? 'PRESENCIAL'}
+          valorInicial={estado.valores?.['modalidad'] ?? evento?.modalidad ?? 'PRESENCIAL'}
           opciones={[
             { valor: 'PRESENCIAL', etiqueta: 'Presencial' },
             { valor: 'VIRTUAL', etiqueta: 'Virtual' },
@@ -92,29 +101,36 @@ export function FormularioEvento({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo
+          key={`cupo-${intento}`}
           etiqueta="Cupo"
           name="cupo"
           type="number"
           min={1}
           ayuda="Vacío significa sin límite. Al llenarse, el sitio deja de aceptar registros."
-          defaultValue={evento?.cupo ?? ''}
+          defaultValue={estado.valores?.['cupo'] ?? evento?.cupo ?? ''}
         />
         <Campo
+          key={`enlaceExterno-${intento}`}
           etiqueta="Enlace externo"
           name="enlaceExterno"
           type="url"
           maxLength={400}
           ayuda="Para transmisiones o inscripciones que vivan fuera del sitio."
-          defaultValue={evento?.enlaceExterno ?? ''}
+          defaultValue={estado.valores?.['enlaceExterno'] ?? evento?.enlaceExterno ?? ''}
         />
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <SelectorMedio medios={medios} valorInicial={evento?.portadaId} />
+        <SelectorMedio
+          key={`portadaId-${intento}`}
+          medios={medios}
+          valorInicial={estado.valores?.['portadaId'] ?? evento?.portadaId}
+        />
         <Selector
+          key={`visibilidad-${intento}`}
           etiqueta="Visibilidad"
           name="visibilidad"
-          valorInicial={evento?.visibilidad ?? 'PUBLICA'}
+          valorInicial={estado.valores?.['visibilidad'] ?? evento?.visibilidad ?? 'PUBLICA'}
           opciones={[
             { valor: 'PUBLICA', etiqueta: 'Pública' },
             { valor: 'INTERNA', etiqueta: 'Interna' },

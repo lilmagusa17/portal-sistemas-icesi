@@ -18,6 +18,9 @@ import { MensajesPanel } from './mensajes';
  */
 export function FormularioPagina({ pagina, bloques }: { pagina?: PaginaAdmin; bloques: Bloque[] }) {
   const [estado, accion, enviando] = useActionState(guardarPagina, ESTADO_INICIAL_PANEL);
+  // La `key` de cada campo cambia en cada intento fallido para remontarlo con lo
+  // que se envio; el porque esta en `intento`, en acciones/estados.ts.
+  const intento = estado.intento ?? 0;
 
   return (
     <form action={accion} className="flex flex-col gap-6">
@@ -26,15 +29,17 @@ export function FormularioPagina({ pagina, bloques }: { pagina?: PaginaAdmin; bl
       <MensajesPanel estado={estado} />
 
       <Campo
+        key={`titulo-${intento}`}
         etiqueta="Título"
         name="titulo"
         required
         minLength={3}
         maxLength={160}
-        defaultValue={pagina?.titulo ?? ''}
+        defaultValue={estado.valores?.['titulo'] ?? pagina?.titulo ?? ''}
       />
 
       <Campo
+        key={`slug-${intento}`}
         etiqueta="Dirección (slug)"
         name="slug"
         maxLength={80}
@@ -44,15 +49,16 @@ export function FormularioPagina({ pagina, bloques }: { pagina?: PaginaAdmin; bl
             ? 'Cambiarlo rompe los enlaces que ya apunten a esta página.'
             : 'Minúsculas, números y guiones. Si se deja vacío se deriva del título.'
         }
-        defaultValue={pagina?.slug ?? ''}
+        defaultValue={estado.valores?.['slug'] ?? pagina?.slug ?? ''}
       />
 
       <AreaTexto
+        key={`resumen-${intento}`}
         etiqueta="Resumen"
         name="resumen"
         maxLength={400}
         rows={3}
-        defaultValue={pagina?.resumen ?? ''}
+        defaultValue={estado.valores?.['resumen'] ?? pagina?.resumen ?? ''}
       />
 
       <EditorBloques inicial={bloques} etiqueta="Contenido de la página" />
@@ -64,19 +70,21 @@ export function FormularioPagina({ pagina, bloques }: { pagina?: PaginaAdmin; bl
         </p>
 
         <Campo
+          key={`seoTitulo-${intento}`}
           etiqueta="Título para buscadores"
           name="seoTitulo"
           maxLength={70}
           ayuda="Hasta 70 caracteres."
-          defaultValue={pagina?.seoTitulo ?? ''}
+          defaultValue={estado.valores?.['seoTitulo'] ?? pagina?.seoTitulo ?? ''}
         />
         <AreaTexto
+          key={`seoDescripcion-${intento}`}
           etiqueta="Descripción para buscadores"
           name="seoDescripcion"
           maxLength={160}
           rows={2}
           ayuda="Hasta 160 caracteres."
-          defaultValue={pagina?.seoDescripcion ?? ''}
+          defaultValue={estado.valores?.['seoDescripcion'] ?? pagina?.seoDescripcion ?? ''}
         />
       </fieldset>
 

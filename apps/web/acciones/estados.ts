@@ -39,6 +39,23 @@ export const ESTADO_INICIAL_REGISTRO: EstadoRegistro = { errores: [], listo: nul
 export type EstadoPanel = {
   errores: string[];
   listo: string | null;
+  /**
+   * Lo que se envio, para volver a pintarlo cuando el guardado falla.
+   *
+   * React vacia el formulario en cuanto la accion termina, tambien si devolvio
+   * errores, asi que sin esto quien administra pierde el texto que acababa de
+   * escribir justo cuando mas lo necesita. Solo viaja en los estados con
+   * errores y nunca lleva contrasenas.
+   */
+  valores?: Record<string, string>;
+  /**
+   * Numero de intento fallido.
+   *
+   * Es la `key` de los campos: un campo sin controlar no obedece a un
+   * `defaultValue` nuevo despues de montarse, asi que hay que remontarlo, y
+   * para eso la `key` tiene que cambiar en cada intento.
+   */
+  intento?: number;
 };
 
 export const ESTADO_INICIAL_PANEL: EstadoPanel = { errores: [], listo: null };

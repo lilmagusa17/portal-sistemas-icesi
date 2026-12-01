@@ -607,4 +607,60 @@ Lo que las pruebas y la revisión destaparon, y que no se habría visto a ojo:
    formulario al terminar la acción, así que un error borra el título y el resumen que la
    persona acababa de escribir. Pasa en todas las pantallas de edición del panel y arreglarlo
    bien es devolver los valores en el estado de la acción: es su propio cambio, no un remiendo
-   de esta fase.
+   de esta fase. *Hecho: ver "El panel ya no borra lo que se acababa de escribir", al final.*
+
+## Arreglo — El panel ya no borra lo que se acababa de escribir
+
+**Objetivo:** que un guardado fallido en el panel conserve el texto. Lo encontró la Fase 10
+escribiendo las pruebas de extremo a extremo: al fallar `guardarNovedad`, la pantalla mostraba la
+alerta "No pudimos guardar" sobre los campos Título y Resumen vacíos. React reinicia el formulario
+en cuanto la acción de servidor termina, también cuando devolvió errores, así que los campos sin
+controlar volvían a su `defaultValue`. Los bloques del cuerpo sí sobrevivían, porque el editor de
+bloques los guarda en su propio estado del navegador.
+
+### Qué quedó
+
+`EstadoPanel` (en `apps/web/acciones/estados.ts`) lleva dos campos más: `valores`, con lo que se
+envió, e `intento`, la cuenta de intentos fallidos. Los dos los pone `recordar`, en
+`apps/web/acciones/panel.ts`, por donde ahora pasa el resultado de las quince acciones de
+formulario del panel. Cada acción quedó en dos piezas: la exportada, que envuelve, y una interna
+`escribir…` con el cuerpo de siempre, para no repetir la envoltura en cada `return` de error.
+
+En los formularios, cada campo sin controlar lleva `key={`<campo>-${intento}`}` y lee
+`estado.valores?.['<campo>']` antes de su valor de origen: `formulario-novedad`,
+`formulario-evento`, `formulario-pagina`, `formulario-galeria` (sus dos formularios),
+`formulario-graduado`, `formulario-trayectoria`, `formulario-ajustes`, `editor-cuestionario` (el
+cuestionario y la convocatoria), `medios.tsx` (registrar un archivo y editar su texto alternativo y
+sus créditos), `personas.tsx` (invitar, y el rol y el estado de cada persona) y
+`revision-inscripcion.tsx` (el estado que ve el aspirante y las notas internas del equipo).
+
+| Decisión | Por qué |
+|---|---|
+| Los campos siguen sin controlar, con `defaultValue`, en vez de pasarlos a campos controlados | Controlar son `useState` y `onChange` en los más de cuarenta campos del panel, repartidos en once archivos, para resolver lo mismo que resuelve una línea por campo. Y sin controlar es como el envío sigue funcionando sin JavaScript, como un `<form>` normal: la solución no cuelga de ningún manejador en el cliente |
+| Cada campo lleva además una `key` ligada al intento, aunque **no haga falta** | Se puso creyendo que un campo sin controlar ignora un `defaultValue` nuevo después de montarse. Es falso para este caso: React reinicia el formulario con `requestFormReset`, que devuelve cada campo a su `defaultValue` **actual**, y React ya había llevado el nuevo al DOM. Medido quitando las cinco `key` del formulario de página: la prueba pasa igual, y pasa también topando `intento` en 1 para que deje de avanzar. Las `key` se quedan por ahora porque el comportamiento ya está verificado con ellas; quitarlas —y con ellas `intento` y unas cincuenta props— es una limpieza aparte, que hay que medir en un `select` y en una casilla antes de hacerla |
+| La `key` va campo por campo y no en el `<form>` | El editor de bloques y el de enlaces guardan lo escrito en estado de React. Una `key` en el formulario los remontaría y borraría justo lo que se quiere salvar: el cuerpo de una novedad es lo único que ya sobrevivía antes del arreglo |
+| `valores` solo viaja en los estados con errores | Un guardado que sale bien debe comportarse como siempre: crear redirige a la ficha y editar muestra "Cambios guardados" sobre los datos que la pantalla acaba de volver a leer. Devolver lo enviado también en el éxito dejaría la pantalla pintando el formulario viejo en vez de lo guardado |
+| Los nombres con `password` o `contrase…` nunca entran en `valores`, y `cambiarMiPassword` no pasa por `recordar` | El estado del formulario viaja al navegador y queda en memoria de la pestaña. El formulario de contraseña y el de ingreso no tienen nada que recuperar: lo que se pierde ahí se vuelve a escribir, y guardarlo sería el único sitio del sistema donde una contraseña vive fuera del campo. Es una lista por nombre y no por formulario para que un campo nuevo no se cuele |
+| `id`, `bloques`, `esquema` y `recursos` tampoco entran | El `id` lo pinta la pantalla desde el contenido que está editando, y los otros tres son los documentos JSON de los editores, que ya conservan lo suyo. Devolverlos sería cargar el estado con kilobytes de texto para nada |
+| `editor-recursos` no se tocó | Sus filas ya son campos controlados con `value` y `onChange` sobre estado de React: lo escrito sobrevive al fallo sin cambiar nada |
+
+**Qué no quedó:** no pasan por `recordar` las acciones que no tienen nada que recuperar —borrar un
+archivo y reenviar una invitación, que solo mandan un `id`— ni `guardarRecursos`, cuyas filas ya son
+campos controlados. Tampoco `cambiarMiPassword`, por lo dicho arriba.
+
+### Verificación
+
+- `pnpm format:check`, `pnpm typecheck` (4 proyectos) y `pnpm --filter @plataforma/api test` en
+  verde. `pnpm lint` limpio sobre el código del repositorio.
+- Pruebas nuevas de extremo a extremo, `e2e/panel-conserva-lo-escrito.spec.ts`, las dos con un error
+  real que no guarda nada: una página con el slug `programa` y una invitación al correo del
+  administrador sembrado, que ya tiene cuenta. La primera comprueba el título, el slug, el resumen,
+  el título para buscadores y el párrafo del cuerpo, y que un segundo intento fallido tampoco los
+  pierda; la segunda, el nombre, el apellido, el correo y el rol de la invitación, que es un
+  formulario sin ningún valor de origen.
+- Sin el arreglo esas pruebas fallan con los campos vacíos, que es el defecto que se reportó.
+- La revisión de inscripciones no tiene prueba propia: su formulario no deja llegar a ningún error
+  del servidor desde el navegador —el estado es un `select` con opciones válidas y las notas tienen
+  el mismo tope de 2000 caracteres en el campo y en el DTO—, así que una prueba tendría que forzar
+  el error en lugar de provocarlo. Usa el mismo `recordar` y la misma `key` que los dos formularios
+  que sí están cubiertos, uno con valores de origen y otro sin ellos.
